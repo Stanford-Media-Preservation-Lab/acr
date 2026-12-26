@@ -4,8 +4,8 @@ A plain registry list, not a plugin/metaclass system: adding a new recognized
 pattern (a new vendor format surfaces a new recurring artifact) is one new
 Pattern(...) entry, no engine changes. Detectors in analysis/crosscheck.py and
 analysis/frame_timing.py set CheckResult.pattern_id when they match one of
-these; mode orchestrators (modes/vendor_qc.py, modes/donor_triage.py) resolve
-severity via get_pattern() at report-assembly time, so vendor-qc-vs-donor-triage
+these; mode orchestrators (modes/vendor_qc.py, modes/accessioned_doc.py) resolve
+severity via get_pattern() at report-assembly time, so vendor-qc-vs-accessioned-doc
 severity divergence is a table lookup, not duplicated branching logic.
 """
 
@@ -19,15 +19,15 @@ from typing import Optional
 class Pattern:
     pattern_id: str
     default_severity: str  # WARN | FAIL — used by vendor-qc
-    triage_severity: Optional[str]  # override for donor-triage; None = same as default_severity
+    accessioned_doc_severity: Optional[str]  # override for accessioned-doc; None = same as default_severity
     description: str
     cause: str
     remediation: str
     mode_scope: str  # "both" | "vendor_qc"
 
     def severity_for_mode(self, mode: str) -> str:
-        if mode == "donor_triage" and self.triage_severity is not None:
-            return self.triage_severity
+        if mode == "accessioned_doc" and self.accessioned_doc_severity is not None:
+            return self.accessioned_doc_severity
         return self.default_severity
 
 
@@ -53,7 +53,7 @@ PATTERN_REGISTRY: list[Pattern] = [
         "VFR_GENUINE_DROPS", "FAIL", "WARN",
         "Anomalous frame durations distributed throughout the file, not tail-only",
         "Dropped frames during tape capture",
-        "Return to vendor / re-digitize (vendor-qc); for donor-triage this is "
+        "Return to vendor / re-digitize (vendor-qc); for accessioned-doc this is "
         "informational only — may reflect intentional VFR capture rather than a defect",
         mode_scope="both",
     ),

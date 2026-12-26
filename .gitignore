@@ -33,5 +33,5 @@ env/
 *.swo
 
 # Run output (JSON/CSV reports and logs from real runs — not test fixtures)
-sqc_reports/
+acr_reports/
 *.log

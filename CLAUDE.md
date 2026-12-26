@@ -1,4 +1,10 @@
-# sqc — Claude Code Context
+# acr — Claude Code Context
+
+> **Naming:** acr (Accession Condition Report) was called `sqc` up to v0.3.0, and
+> its no-spec mode was `donor-triage` (now `accessioned-doc`; `donor-triage`
+> remains a hidden alias). The history below was edited to use the new names;
+> the GitHub repository is renamed to `acr` separately, after the rename
+> branch is merged (see v0.4.0 entry).
 
 Context for continuing development on this project. For usage/install docs
 see [README.md](README.md), [MANUAL.md](MANUAL.md), [INSTALL_MACOS.md](INSTALL_MACOS.md),
@@ -6,13 +12,13 @@ see [README.md](README.md), [MANUAL.md](MANUAL.md), [INSTALL_MACOS.md](INSTALL_M
 
 ## What this is
 
-`sqc` (package `sqc`) is a batch quality-control CLI for the Stanford Media
+`acr` (package `acr`) is a batch quality-control CLI for the Stanford Media
 Preservation Lab (SMPL), covering three real-world intake scenarios: (1)
 outsourced vendor tape digitization (2" Quad, 1" Type C, sometimes 1/2" EIAJ)
-that must conform to a written spec — **`sqc vendor-qc`**; (2) donor
+that must conform to a written spec — **`acr vendor-qc`**; (2) donor
 collections and institutional-partner collection addenda (including raw
 camera cards), which have no spec but must be well-formed before
-accessioning — **`sqc donor-triage`**. Per an explicit user decision, donor
+accessioning — **`acr accessioned-doc`**. Per an explicit user decision, donor
 and partner-addendum material share one mode rather than three, since the
 distinction was judged too subtle to warrant a separate mode.
 
@@ -36,14 +42,27 @@ Two prior threads fed into this tool's design:
    investigation is the intellectual core this tool generalizes from — see
    "The VFR three-way taxonomy" below.
 
-`sqc` unifies these into one installable tool, sibling to this lab's other
+`acr` unifies these into one installable tool, sibling to this lab's other
 3-letter pipx tools ([cta](https://github.com/michaelangeletti/cta),
 [srw](https://github.com/michaelangeletti/srw), [vdg](https://github.com/michaelangeletti/vdg)).
 
 ## Current state
 
-At **v0.3.0**. Both modes are implemented end-to-end and verified against
+At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
+
+- **v0.4.0: rename sqc → acr (no feature changes).**
+  - Package, console script, `bin/` wrapper, default report folder
+    (`acr_reports`), log file prefix, temp-dir prefix, report `tool` string and
+    docs renamed. Mode `donor-triage` is now `accessioned-doc` (internal id
+    `accessioned_doc`, JSON `mode` value `accessioned_doc`); `donor-triage`
+    is kept as a hidden CLI alias that prints a note and runs `accessioned-doc`.
+  - Pattern field `triage_severity` renamed `accessioned_doc_severity`.
+  - Install URLs in INSTALL_*.md now point to
+    `Stanford-Media-Preservation-Lab/acr` (the correct org; they previously
+    said `michaelangeletti/...`). That URL works only after the GitHub
+    repository is renamed from `sqc` to `acr`, which is done by Michael
+    after this branch is merged.
 
 - **v0.3.0: vrecord-derived MediaConch policies, per-rule failure output, test media.**
   - Replaced the placeholder `MediaConch/v210_quad_ntsc.xml` with a policy
@@ -60,7 +79,7 @@ real local files (see "Verification done so far" below).
   - `scripts/make_test_media.sh` generates 10 synthetic v210/MOV clips from
     ffmpeg lavfi color bars covering PASS/FAIL/WARN cases for the vendor-qc
     checks. VFR tail/drops are best sourced from real delivery files.
-  - **Version is single-sourced** in `sqc/_version.py`; `__init__`, `cli`
+  - **Version is single-sourced** in `acr/_version.py`; `__init__`, `cli`
     (`--version`), the report's `TOOL_VERSION`, and `pyproject.toml` (via
     `[tool.setuptools.dynamic]`) all read it. Before this, v0.3.0 shipped
     with the version still hard-coded as 0.2.0 in four places.
@@ -72,7 +91,7 @@ real local files (see "Verification done so far" below).
     `vendor-qc` CLI flags overstated how general-purpose that tuning is —
     the specific "tail-only anomaly" behavior came from one vendor's
     isolated 2" Quad/VTR/TBC signal chain, not something every run needs a
-    knob for. He was explicit that sqc's job is *diagnosis* (is this file
+    knob for. He was explicit that acr's job is *diagnosis* (is this file
     valid, what's wrong, does it need a FAILED log + vendor/donor
     notification), not remediation — the fix scripts
     (`smpl_transcode_ffv1.py`/`qt_timescale_fix.py`) are a separate concern,
@@ -123,7 +142,7 @@ real local files (see "Verification done so far" below).
     classification with different severity (see below).
   - Known pattern library (`analysis/patterns.py`): a plain registry of 9
     `Pattern` entries from Doc A's table, each with a default (vendor-qc)
-    severity and an optional donor-triage override.
+    severity and an optional accessioned-doc override.
   - `vendor_qc` mode: direct ffprobe-based technical-attribute checks
     against a loaded `PolicyProfile`'s `[video]`/`[audio]` sections
     (generalized from `smpl_qc_v210.py`'s `check_video_stream()`/
@@ -131,7 +150,7 @@ real local files (see "Verification done so far" below).
     ported from `srw`'s proven `run_mediaconch()`/
     `validate_files_against_policy()`), and full-severity VFR taxonomy
     interpretation.
-  - `donor_triage` mode: shared engine + reduced-severity VFR interpretation
+  - `accessioned_doc` mode: shared engine + reduced-severity VFR interpretation
     (never asserts SPIN_DOWN-vs-DROPPED_FRAMES) + an ffmpeg null-pass essence
     check, on by default (this mode's main defense against corruption with
     no policy to check metadata against).
@@ -163,11 +182,11 @@ against a real local `.mov` file (`/System/Library/Photos/Resources/
 PXFooterAnimation.bundle/.../PXFooterAnimationLightWithAlpha.mov` — an HEVC
 QuickTime file, useful precisely because it's *not* v210, so it exercises
 the FAIL paths):
-- `sqc donor-triage --full` produced a correct JSON report, CSV row, and log;
+- `acr accessioned-doc --full` produced a correct JSON report, CSV row, and log;
   correctly caught a real HEVC parameter-set decode failure via the strict
   null-pass check (`essence_null_pass_strict` → FAIL) — the file has genuine
   VPS/SPS/PPS issues, not a synthetic test case.
-- `sqc vendor-qc --profile v210_quad_ntsc --full` correctly rejected the same
+- `acr vendor-qc --profile v210_quad_ntsc --full` correctly rejected the same
   file against every video/audio policy check (wrong codec, resolution, fps,
   bit depth, field order) and the MediaConch policy XML parsed and ran
   without error.
@@ -188,19 +207,19 @@ the FAIL paths):
 
 ## Key design decisions
 
-- **One place for the version: `sqc/_version.py`.** It has no imports so
+- **One place for the version: `acr/_version.py`.** It has no imports so
   setuptools can read it statically; everything else imports from it. This
   matters because each report is stamped with the tool version, and a report
   must be traceable to the exact tool state that produced it.
 - **Structured JSON + CSV + stdlib `logging`, not `srw`/`vdg`'s hand-rolled
   `write_log()`.** Those tools' resume systems depend on re-scanning log
-  text for step-completion markers; `sqc` resumes by checking whether a
+  text for step-completion markers; `acr` resumes by checking whether a
   file's JSON report already exists, so that constraint doesn't apply, and
   `smpl_qc_v210.py` already proved stdlib logging + JSON + CSV works well
   for this exact problem shape.
 - **`ProcessPoolExecutor`, not `srw.batch`'s `ThreadPoolExecutor`.** `srw
   batch` parallelizes whole `srw run` subprocesses (already separate OS
-  processes, so threads suffice). `sqc` dispatches per-file tool calls from
+  processes, so threads suffice). `acr` dispatches per-file tool calls from
   within one Python process, so real parallelism needs a process pool.
 - **No hardcoded parallelism default** — `--workers` defaults to one slot
   per file, mirroring `srw.batch`'s own `max_workers = args.max_parallel or
@@ -208,14 +227,14 @@ the FAIL paths):
   I/O ceiling with `iostat`/`iotop`, don't guess from CPU count.
 - **VFR taxonomy is a fresh reimplementation, not an import of
   `smpl_qc_v210.py`.** The user hadn't decided whether those three scripts
-  get folded into `sqc` or stay standalone; a fresh, independently-testable
+  get folded into `acr` or stay standalone; a fresh, independently-testable
   `classify_frame_timing()` function keeps that decision open — either a
   later import of `smpl_qc_v210.analyze_frame_durations` or the reverse
-  (that script importing from `sqc`) is a drop-in swap, not a rewrite.
-- **donor-triage never asserts SPIN_DOWN-vs-DROPPED_FRAMES.** That
+  (that script importing from `acr`) is a drop-in swap, not a rewrite.
+- **accessioned-doc never asserts SPIN_DOWN-vs-DROPPED_FRAMES.** That
   distinction is tape-digitization domain knowledge; arbitrary donor
   material may have genuinely intentional VFR the taxonomy's tape-capture
-  assumptions don't fit, so donor-triage reports detection generically and
+  assumptions don't fit, so accessioned-doc reports detection generically and
   defers the call to a human.
 - **MediaConch checks run one file per worker**, not batched across a whole
   delivery the way `srw`'s `validate_files_against_policy()` batches many
@@ -226,7 +245,7 @@ the FAIL paths):
 - **`analysis/crosscheck.py`'s `check_probe_integrity()` defaults unclassified
   ffprobe stderr to WARN, not FAIL** (see "Verification done so far" above)
   — a deliberate improvement over the pattern it was adapted from, since
-  `donor-triage`'s whole point is handling heterogeneous, unpredictable
+  `accessioned-doc`'s whole point is handling heterogeneous, unpredictable
   files where format-specific decoder chatter shouldn't be mistaken for
   structural failure.
 
@@ -234,14 +253,14 @@ the FAIL paths):
 
 - **Directory scans silently skip files by extension (open, not fixed).**
   `intake.discover_files()` filters a directory's contents by suffix against
-  the configured extension list (`DEFAULT_DONOR_TRIAGE_EXTENSIONS` in
-  `config.py` for donor-triage; the profile's `container_extensions` for
+  the configured extension list (`DEFAULT_ACCESSIONED_DOC_EXTENSIONS` in
+  `config.py` for accessioned-doc; the profile's `container_extensions` for
   vendor-qc; `--extensions` overrides either), so a file with no extension, or an
   extension that isn't listed, is never examined and never reported. The
   v0.2.0 missing-extension fix (`EXTENSION_FORMAT_MISMATCH`) only helps when
   such a file is passed directly, because `discover_files()` returns a single
   file path as-is. Nothing in the output records which files a directory scan
-  passed over. Deliberately left unfixed: what sqc should do about unexpected
+  passed over. Deliberately left unfixed: what acr should do about unexpected
   files and non-media files (pre-flight checks, directory layout rules) is a
   pending design discussion, and the answer determines the fix.
 - **`MediaConch/v210_quad_ntsc.xml` is unverified** (v0.3.0 replaced the original with a vrecord-derived policy; this entry describes the original, and nothing recorded here shows the new one run against a real 2" Quad delivery either) — translated from
@@ -255,12 +274,12 @@ the FAIL paths):
   The VFR taxonomy's SPIN_DOWN/DROPPED_FRAMES/TIMEBASE_ROUNDING
   classification logic is a faithful port of `smpl_qc_v210.py`'s proven
   algorithm, but hasn't been re-verified end-to-end against real tape
-  digitization output through `sqc` itself.
+  digitization output through `acr` itself.
 
 ## Development approach
 
 - Iterative, incremental — this is a from-scratch build; features were
-  built in dependency order (shared engine → donor-triage → policy/vendor-qc
+  built in dependency order (shared engine → accessioned-doc → policy/vendor-qc
   → pattern library → docs → tests) and smoke-tested against real local
   files at each stage rather than only unit-tested.
 - Preserve all existing logic when adding features — changes should be
@@ -271,7 +290,7 @@ the FAIL paths):
   explicit, deliberate testing convention. Validate real-tool integration
   manually against real or synthetic files.
 - Source and output directories should stay separate, matching the other
-  lab tools' hard-learned convention (not directly applicable to `sqc`
+  lab tools' hard-learned convention (not directly applicable to `acr`
   since it doesn't write derivative media, but `--report-dir` should still
   not be pointed at the input directory).
 
@@ -284,7 +303,7 @@ design/implementation each needs rather than in the order given. "Other
 container/codec types" was left as an open "???" in the original list —
 still needs a first pass at what's worth checking for MXF, MKV, WAV, etc.
 
-**Quick wins (mostly new logic over data sqc already probes, no new tooling):**
+**Quick wins (mostly new logic over data acr already probes, no new tooling):**
 - File-size-vs-declared-stream sanity — compute an expected minimum size
   from `bit_rate` × duration (per stream or format-level) and flag when
   actual file size is far below that. This is also the practical detector
@@ -296,7 +315,7 @@ still needs a first pass at what's worth checking for MXF, MKV, WAV, etc.
 - DAR/SAR/PAR/coded-vs-display-dimension consistency — ffprobe already
   reports `width`/`height`, `sample_aspect_ratio`, `display_aspect_ratio`,
   and clean-aperture `Frame Cropping` side data (see `vdg`'s CLAUDE.md,
-  which hit exactly this) in the probe data `sqc` already has; just needs
+  which hit exactly this) in the probe data `acr` already has; just needs
   a new check comparing them for internal conflicts.
 - Per-stream (not just whole-file) decodability — right now the null-pass
   (`tools/ffmpeg_null.py`) decodes everything together; running it once per
@@ -335,7 +354,7 @@ container/codec decodable" as a baseline check, which is currently the
 default off) because a full decode of a large uncompressed master isn't
 free. Worth revisiting whether `vendor-qc` should default this on too, or
 whether MediaConch + the crosscheck layer are judged sufficient there and
-the full decode stays donor-triage's job. Not changed yet — flag to Michael
+the full decode stays accessioned-doc's job. Not changed yet — flag to Michael
 next time this comes up.
 
 ### Everything else
@@ -357,7 +376,7 @@ next time this comes up.
   for very large vendor deliveries (see "MediaConch checks run one file per
   worker" above).
 - A decision on whether `smpl_qc_v210.py`/`smpl_transcode_ffv1.py`/
-  `qt_timescale_fix.py` get folded into `sqc` or stay standalone — left
+  `qt_timescale_fix.py` get folded into `acr` or stay standalone — left
   open by design (see "Key design decisions").
 
 ## Tools & ecosystem
@@ -378,6 +397,6 @@ next time this comes up.
 - **[cta](https://github.com/michaelangeletti/cta)**,
   **[srw](https://github.com/michaelangeletti/srw)**,
   **[vdg](https://github.com/michaelangeletti/vdg)** — sibling SMPL pipx
-  tools; `sqc` was packaged to match their structure (pyproject.toml +
+  tools; `acr` was packaged to match their structure (pyproject.toml +
   console-script entry point, `bin/` thin wrapper, README/MANUAL/INSTALL
   doc split, CLAUDE.md context file).

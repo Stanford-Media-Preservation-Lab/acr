@@ -1,4 +1,4 @@
-"""Per-file report data structures shared by both vendor-qc and donor-triage modes."""
+"""Per-file report data structures shared by both vendor-qc and accessioned-doc modes."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from sqc._version import __version__ as TOOL_VERSION
+from acr._version import __version__ as TOOL_VERSION
 
 # Status ranking — lower index = worse. TOOL_FAILURE is worse than FAIL: it means
 # the batch worker itself crashed (subprocess timeout, missing binary, unexpected
@@ -50,7 +50,7 @@ class FrameStats:
 @dataclass
 class FileReport:
     path: Path
-    mode: str  # "vendor_qc" | "donor_triage"
+    mode: str  # "vendor_qc" | "accessioned_doc"
     profile_name: Optional[str] = None
     file_size: int = 0
     checks: list = field(default_factory=list)
@@ -102,7 +102,7 @@ class FileReport:
 
     def to_json_dict(self) -> dict:
         return {
-            "tool": f"sqc v{TOOL_VERSION}",
+            "tool": f"acr v{TOOL_VERSION}",
             "mode": self.mode,
             "profile": self.profile_name,
             "timestamp": datetime.now().isoformat(),

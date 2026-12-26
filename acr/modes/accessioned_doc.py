@@ -1,4 +1,4 @@
-"""donor-triage mode: well-formedness only, no spec.
+"""accessioned-doc mode: well-formedness only, no spec.
 
 Covers donor collections and institutional-partner collection addenda
 (including raw camera cards) alike — per user decision, the distinction
@@ -15,12 +15,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sqc.analysis.crosscheck import run_crosscheck
-from sqc.analysis.frame_timing import classify_frame_timing
-from sqc.analysis.patterns import get_pattern
-from sqc.config import DonorTriageConfig
-from sqc.report.schema import CheckResult, FileReport
-from sqc.tools import exiftool, ffmpeg_null, ffprobe, mediainfo, mediatrace
+from acr.analysis.crosscheck import run_crosscheck
+from acr.analysis.frame_timing import classify_frame_timing
+from acr.analysis.patterns import get_pattern
+from acr.config import AccessionedDocConfig
+from acr.report.schema import CheckResult, FileReport
+from acr.tools import exiftool, ffmpeg_null, ffprobe, mediainfo, mediatrace
 
 
 def _interpret_frame_stats(stats) -> list[CheckResult]:
@@ -33,24 +33,24 @@ def _interpret_frame_stats(stats) -> list[CheckResult]:
     if stats.classification == "TIMEBASE_ROUNDING":
         pattern = get_pattern("VFR_TIMEBASE_ROUNDING")
         return [CheckResult(
-            "frame_timing", pattern.severity_for_mode("donor_triage"),
+            "frame_timing", pattern.severity_for_mode("accessioned_doc"),
             "Timebase rounding artifact (alternating tick durations, no large anomalies) — benign",
             pattern_id=pattern.pattern_id,
         )]
 
-    # SPIN_DOWN or DROPPED_FRAMES: donor-triage doesn't assume tape-capture
+    # SPIN_DOWN or DROPPED_FRAMES: accessioned-doc doesn't assume tape-capture
     # semantics for arbitrary donor material (raw camera cards, edited masters
     # may have legitimately intentional VFR) — surface as generic detail only.
     return [CheckResult(
         "frame_timing", "WARN",
         f"Variable frame rate detected: {stats.anomalous_count} anomalous frame duration(s) "
         f"out of {stats.total_frames} (see frame_stats.anomalous_positions for detail) — "
-        f"informational; donor-triage does not assume tape-capture VFR causes for arbitrary material",
+        f"informational; accessioned-doc does not assume tape-capture VFR causes for arbitrary material",
     )]
 
 
-def process_file(path: Path, config: DonorTriageConfig) -> FileReport:
-    report = FileReport(path=path, mode="donor_triage")
+def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
+    report = FileReport(path=path, mode="accessioned_doc")
     report.file_size = path.stat().st_size
 
     try:

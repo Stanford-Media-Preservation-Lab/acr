@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# make_test_media.sh — Generate a synthetic test media set for sqc smoke testing.
+# make_test_media.sh — Generate a synthetic test media set for acr smoke testing.
 #
 # Usage:
 #   bash scripts/make_test_media.sh [OUTPUT_DIR]
@@ -28,8 +28,8 @@
 #   extension_mismatch.avi → WARN  EXTENSION_FORMAT_MISMATCH (valid .mov renamed to .avi)
 #
 # After generating, run:
-#   sqc vendor-qc --profile v210_quad_ntsc --full OUTPUT_DIR
-#   sqc donor-triage --full OUTPUT_DIR
+#   acr vendor-qc --profile v210_quad_ntsc --full OUTPUT_DIR
+#   acr accessioned-doc --full OUTPUT_DIR
 #
 # NOTE: VFR tail (SPIN_DOWN) and genuine dropped frames (DROPPED_FRAMES) are best
 # tested with a real vendor delivery file trimmed to a few seconds. Those cases require
@@ -197,10 +197,10 @@ echo "Done. Sizes:"
 du -sh "$OUTDIR"/* 2>/dev/null
 echo ""
 echo "Run vendor-qc:"
-echo "  sqc vendor-qc --profile v210_quad_ntsc --full $OUTDIR"
+echo "  acr vendor-qc --profile v210_quad_ntsc --full $OUTDIR"
 echo ""
-echo "Run donor-triage:"
-echo "  sqc donor-triage --full $OUTDIR"
+echo "Run accessioned-doc:"
+echo "  acr accessioned-doc --full $OUTDIR"
 
 # ---------------------------------------------------------------------------
 # VFR TAIL / DROPPED FRAMES (advanced — see notes below)
@@ -208,7 +208,7 @@ echo "  sqc donor-triage --full $OUTDIR"
 # SPIN_DOWN (VFR_TAIL_ARTIFACT): A few doubled-duration packets at the end of
 # the file — consistent with VTR head spin-down on tape stop. Hard to synthesize
 # cleanly. Best approach: trim 5-10 seconds from the end of a real 2" Quad
-# delivery file that exhibited this behavior, then run through sqc --full.
+# delivery file that exhibited this behavior, then run through acr --full.
 #
 # If you want to attempt synthesis, the following uses a concat of a normal-rate
 # body and a half-rate tail, with -fps_mode vfr to preserve the variable PTS:

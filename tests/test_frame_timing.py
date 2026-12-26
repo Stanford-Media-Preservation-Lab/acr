@@ -5,7 +5,7 @@ extraction) is validated manually against real/synthetic media files, not
 unit-tested, matching srw/vdg's convention.
 """
 
-from sqc.analysis.frame_timing import classify_frame_timing
+from acr.analysis.frame_timing import classify_frame_timing
 
 NORMAL = 1001 / 30000  # ~0.033367s, standard 29.97fps frame duration
 DOUBLE = 2002 / 30000  # ~0.066733s, spin-down/dropped-frame double duration

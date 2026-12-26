@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sqc"
+name = "acr"
 dynamic = ["version"]
-description = "SMPL QC tool for vendor-delivered and donor-received video/audio: vendor-qc (spec conformance) and donor-triage (well-formedness) modes"
+description = "acr (Accession Condition Report): condition reports for media files before accessioning, with vendor-qc (spec conformance) and accessioned-doc (well-formedness) modes"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [
@@ -17,14 +17,14 @@ dependencies = [
 ]
 
 [project.scripts]
-sqc = "sqc.cli:main"
+acr = "acr.cli:main"
 
 [tool.setuptools.dynamic]
-version = { attr = "sqc._version.__version__" }
+version = { attr = "acr._version.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["sqc*"]
+include = ["acr*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

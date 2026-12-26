@@ -1,4 +1,4 @@
-"""sqc CLI: argparse subcommands (vendor-qc, donor-triage), dispatch.
+"""acr CLI: argparse subcommands (vendor-qc, accessioned-doc), dispatch.
 
 Mirrors srw's pattern: add_subparsers(dest="command", required=True), each
 subcommand has its own add_<mode>_arguments(parser) function and
@@ -13,20 +13,20 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from sqc import deps
-from sqc.batch import run_batch
-from sqc.config import (
-    DEFAULT_DONOR_TRIAGE_EXTENSIONS,
+from acr import deps
+from acr.batch import run_batch
+from acr.config import (
+    DEFAULT_ACCESSIONED_DOC_EXTENSIONS,
     BatchConfig,
-    DonorTriageConfig,
+    AccessionedDocConfig,
     VendorQCConfig,
 )
-from sqc._version import __version__
-from sqc.intake import discover_files
-from sqc.logs import setup_logging
-from sqc.modes import donor_triage, vendor_qc
-from sqc.policy import load_profile
-from sqc.report.csv_summary import write_csv
+from acr._version import __version__
+from acr.intake import discover_files
+from acr.logs import setup_logging
+from acr.modes import accessioned_doc, vendor_qc
+from acr.policy import load_profile
+from acr.report.csv_summary import write_csv
 
 
 
@@ -38,9 +38,9 @@ def add_shared_arguments(parser: argparse.ArgumentParser, default_extensions) ->
     # nargs="+" greedily consumes following tokens, including the positional
     # `input` if --extensions is given before it (e.g. `--extensions .mov
     # input_dir` reads "input_dir" as a third extension). Put `input` first
-    # when using --extensions: `sqc <mode> input_dir --extensions .mov .mp4`.
+    # when using --extensions: `acr <mode> input_dir --extensions .mov .mp4`.
     parser.add_argument("--extensions", nargs="+", default=default_extensions, metavar="EXT")
-    parser.add_argument("--report-dir", type=Path, default=Path("./sqc_reports"), metavar="DIR")
+    parser.add_argument("--report-dir", type=Path, default=Path("./acr_reports"), metavar="DIR")
     parser.add_argument("--csv", type=Path, default=None, metavar="FILE")
     parser.add_argument("--log-file", type=Path, default=None, metavar="FILE")
     parser.add_argument(
@@ -79,8 +79,8 @@ def add_vendor_qc_arguments(parser: argparse.ArgumentParser) -> None:
         dest="av_duration_threshold_s")
 
 
-def add_donor_triage_arguments(parser: argparse.ArgumentParser) -> None:
-    add_shared_arguments(parser, default_extensions=list(DEFAULT_DONOR_TRIAGE_EXTENSIONS))
+def add_accessioned_doc_arguments(parser: argparse.ArgumentParser) -> None:
+    add_shared_arguments(parser, default_extensions=list(DEFAULT_ACCESSIONED_DOC_EXTENSIONS))
     parser.add_argument(
         "--strict-decode-check", dest="strict_decode_check", action="store_true", default=True,
         help="ffmpeg null-pass essence decode check (default: on — this mode's main "
@@ -93,7 +93,7 @@ def _build_batch_config(args: argparse.Namespace, extensions: list[str]) -> Batc
     report_dir = args.report_dir
     csv_path = args.csv or (report_dir / "summary.csv")
     log_file = args.log_file or Path(
-        f"sqc_{args.command.replace('-', '_')}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+        f"acr_{args.command.replace('-', '_')}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
     )
     return BatchConfig(
         input_path=args.input, extensions=extensions, report_dir=report_dir,
@@ -140,7 +140,7 @@ def run_vendor_qc(args: argparse.Namespace) -> int:
     except ValueError as e:
         sys.exit(f"ERROR: {e}")
 
-    log.info(f"sqc vendor-qc — profile={args.profile!r}, {len(files)} file(s) discovered")
+    log.info(f"acr vendor-qc — profile={args.profile!r}, {len(files)} file(s) discovered")
 
     config = VendorQCConfig(
         batch=batch,
@@ -156,7 +156,7 @@ def run_vendor_qc(args: argparse.Namespace) -> int:
     return _summarize(reports, log, batch.csv_path)
 
 
-def run_donor_triage(args: argparse.Namespace) -> int:
+def run_accessioned_doc(args: argparse.Namespace) -> int:
     batch = _build_batch_config(args, args.extensions)
     log = setup_logging(batch.log_file)
 
@@ -170,26 +170,28 @@ def run_donor_triage(args: argparse.Namespace) -> int:
     except ValueError as e:
         sys.exit(f"ERROR: {e}")
 
-    log.info(f"sqc donor-triage — {len(files)} file(s) discovered")
+    log.info(f"acr accessioned-doc — {len(files)} file(s) discovered")
 
-    config = DonorTriageConfig(batch=batch, strict_decode_check=args.strict_decode_check)
-    reports = run_batch(files, batch, "donor_triage", donor_triage.process_file, config, log)
-    write_csv(reports, batch.csv_path, mode="donor_triage")
+    config = AccessionedDocConfig(batch=batch, strict_decode_check=args.strict_decode_check)
+    reports = run_batch(files, batch, "accessioned_doc", accessioned_doc.process_file, config, log)
+    write_csv(reports, batch.csv_path, mode="accessioned_doc")
     return _summarize(reports, log, batch.csv_path)
 
 
+LEGACY_MODE_NAME = "donor-triage"
+
 TOP_LEVEL_EPILOG = """\
-sqc -- Stanford Media Preservation Lab QC tool
+acr -- Accession Condition Report, Stanford Media Preservation Lab
 
 Two modes:
-  vendor-qc      Spec conformance against a pluggable policy profile, for
-                 outsourced vendor tape digitization deliveries (2" Quad,
-                 1" Type C, etc.) that must match a written technical spec.
-  donor-triage   Well-formedness only, no spec -- for donor collections and
-                 institutional-partner collection addenda (including raw
-                 camera cards). Just tells you which files are broken.
+  vendor-qc        Spec conformance against a pluggable policy profile, for
+                   outsourced vendor tape digitization deliveries (2" Quad,
+                   1" Type C, etc.) that must match a written technical spec.
+  accessioned-doc  Well-formedness only, no spec -- for donor collections and
+                   institutional-partner collection addenda (including raw
+                   camera cards). Documents the condition of each file.
 
-See MANUAL.md for the full reference, or `sqc <mode> --help` for that
+See MANUAL.md for the full reference, or `acr <mode> --help` for that
 mode's flags.
 """
 
@@ -202,10 +204,10 @@ as TOML files; see profiles/v210_quad_ntsc.toml for the bundled reference
 profile.
 
 Example:
-  sqc vendor-qc --profile v210_quad_ntsc --full /Volumes/Vendor_Delivery
+  acr vendor-qc --profile v210_quad_ntsc --full /Volumes/Vendor_Delivery
 """
 
-DONOR_TRIAGE_EPILOG = """\
+ACCESSIONED_DOC_EPILOG = """\
 Runs the shared cross-tool integrity engine plus an ffmpeg null-muxer
 decode check (on by default here -- this mode's main defense against
 essence-level corruption when there's no spec to check metadata against).
@@ -214,19 +216,19 @@ detected but never classified as spin-down-vs-drops the way vendor-qc does,
 since donor material may have legitimately intentional VFR.
 
 Example:
-  sqc donor-triage --full /Volumes/Donor_Collection
+  acr accessioned-doc --full /Volumes/Donor_Collection
 """
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="sqc",
-        description="SMPL QC tool: vendor-qc (spec conformance) and donor-triage (well-formedness) modes.",
+        prog="acr",
+        description="acr (Accession Condition Report): vendor-qc (spec conformance) and accessioned-doc (well-formedness) modes.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=TOP_LEVEL_EPILOG,
     )
-    parser.add_argument("--version", action="version", version=f"sqc {__version__}")
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument("--version", action="version", version=f"acr {__version__}")
+    subparsers = parser.add_subparsers(dest="command", required=True, metavar="<mode>")
 
     vendor_qc_parser = subparsers.add_parser(
         "vendor-qc", help="Spec conformance against a policy profile",
@@ -235,12 +237,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
     add_vendor_qc_arguments(vendor_qc_parser)
     vendor_qc_parser.set_defaults(func=run_vendor_qc)
 
-    donor_triage_parser = subparsers.add_parser(
-        "donor-triage", help="Well-formedness check, no spec required",
-        formatter_class=argparse.RawDescriptionHelpFormatter, epilog=DONOR_TRIAGE_EPILOG,
+    accessioned_doc_parser = subparsers.add_parser(
+        "accessioned-doc", help="Well-formedness check, no spec required",
+        formatter_class=argparse.RawDescriptionHelpFormatter, epilog=ACCESSIONED_DOC_EPILOG,
     )
-    add_donor_triage_arguments(donor_triage_parser)
-    donor_triage_parser.set_defaults(func=run_donor_triage)
+    add_accessioned_doc_arguments(accessioned_doc_parser)
+    accessioned_doc_parser.set_defaults(func=run_accessioned_doc)
+
+    # Hidden legacy alias: "donor-triage" was this mode's name up to v0.3.0
+    # (when the tool was called sqc). No help= text, so it is not listed.
+    legacy_parser = subparsers.add_parser(
+        LEGACY_MODE_NAME,
+        formatter_class=argparse.RawDescriptionHelpFormatter, epilog=ACCESSIONED_DOC_EPILOG,
+    )
+    add_accessioned_doc_arguments(legacy_parser)
+    legacy_parser.set_defaults(func=run_accessioned_doc)
 
     return parser
 
@@ -248,6 +259,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = build_arg_parser()
     args = parser.parse_args()
+    if args.command == LEGACY_MODE_NAME:
+        print(f"note: '{LEGACY_MODE_NAME}' is the old name of 'accessioned-doc'; "
+              "running accessioned-doc.", file=sys.stderr)
+        args.command = "accessioned-doc"
     sys.exit(args.func(args))
 
 

@@ -7,7 +7,7 @@ Real tool integration (tools/*.py) is validated manually.
 
 from pathlib import Path
 
-from sqc.analysis.crosscheck import (
+from acr.analysis.crosscheck import (
     check_av_duration_sync,
     check_container_codec_validity,
     check_cross_tool_duration,

@@ -1,6 +1,6 @@
 # Installation — Ubuntu 24.04 LTS
 
-`sqc` is cross-platform (like `vdg`), unlike `srw` which is Ubuntu-only.
+`acr` is cross-platform (like `vdg`), unlike `srw` which is Ubuntu-only.
 
 ## 1. Update package index
 
@@ -47,7 +47,7 @@ Ubuntu 24.04 ships Python 3.12. Verify:
 python3 --version
 ```
 
-`sqc` needs Python 3.11+ for stdlib `tomllib` (used to read policy profiles —
+`acr` needs Python 3.11+ for stdlib `tomllib` (used to read policy profiles —
 no third-party TOML dependency).
 
 ---
@@ -64,10 +64,10 @@ on `PATH`.
 
 ---
 
-## 5. Install sqc
+## 5. Install acr
 
 ```bash
-pipx install git+https://github.com/michaelangeletti/sqc.git
+pipx install git+https://github.com/Stanford-Media-Preservation-Lab/acr.git
 ```
 
 pipx installs the console script into an isolated environment, matching this
@@ -75,14 +75,14 @@ lab's other tools (`cta`, `srw`, `vdg`). Pushing a commit to the repo does
 **not** automatically update an already-installed copy — after any update:
 
 ```bash
-pipx reinstall sqc
+pipx reinstall acr
 ```
 
-### Development install (contributing to sqc itself)
+### Development install (contributing to acr itself)
 
 ```bash
-git clone https://github.com/michaelangeletti/sqc.git
-cd sqc
+git clone https://github.com/Stanford-Media-Preservation-Lab/acr.git
+cd acr
 pip3 install -e .
 ```
 
@@ -91,22 +91,22 @@ pip3 install -e .
 ## 6. Verify installation
 
 ```bash
-sqc --help
-sqc --version
+acr --help
+acr --version
 ```
 
 ---
 
 ## 7. Set up policy profiles (vendor-qc only)
 
-`sqc vendor-qc` looks for profiles in `--profiles-dir` (default `./profiles`)
+`acr vendor-qc` looks for profiles in `--profiles-dir` (default `./profiles`)
 and their referenced MediaConch policy XML in `--mediaconch-dir` (default
 `./MediaConch`). The bundled `profiles/v210_quad_ntsc.toml` and
 `MediaConch/v210_quad_ntsc.xml` ship with the repo; add new profiles for
 other vendor formats (1" Type C, outsourced 1/2" EIAJ) as `.toml`/`.xml`
 pairs — see [MANUAL.md](MANUAL.md#policy-profile-format).
 
-`sqc donor-triage` doesn't need any of this — it has no policy profile.
+`acr accessioned-doc` doesn't need any of this — it has no policy profile.
 
 ---
 
@@ -119,4 +119,4 @@ pytest
 
 Tests mock all external tool subprocess calls — no real `ffmpeg`/`mediainfo`/
 `mediaconch`/`exiftool` invocation happens in the test suite. Validate actual
-tool integration by running `sqc` against a real or synthetic file.
+tool integration by running `acr` against a real or synthetic file.

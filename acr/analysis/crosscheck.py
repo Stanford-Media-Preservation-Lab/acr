@@ -1,6 +1,6 @@
 """Shared, mode-agnostic cross-tool comparison and container/essence integrity checks.
 
-Runs identically for vendor-qc and donor-triage — "never trust the file
+Runs identically for vendor-qc and accessioned-doc — "never trust the file
 extension," disagreements between MediaInfo/ffprobe/MediaTrace are more
 diagnostic than any single tool's output, and known-benign tool warnings
 (e.g. the AJA metadata-track "unsupported codec id 0" notice) are demoted to
@@ -15,8 +15,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from sqc.report.schema import CheckResult
-from sqc.util import parse_rational, to_float, to_int
+from acr.report.schema import CheckResult
+from acr.util import parse_rational, to_float, to_int
 
 BENIGN_STDERR_PATTERNS = [
     "unsupported codec with id 0",  # AJA/QuickTime proprietary metadata track
@@ -68,7 +68,7 @@ def check_probe_integrity(probe_stderr: str) -> list[CheckResult]:
             # text-sniffing for "warning"/"deprecated" substrings, which misses
             # plenty of genuinely benign codec-specific notices (e.g. HEVC's
             # "Unexpected extra rep formats") and would otherwise false-positive
-            # FAIL on donor-triage's heterogeneous file population.
+            # FAIL on accessioned-doc's heterogeneous file population.
             results.append(CheckResult(
                 "probe_integrity", "WARN",
                 f"ffprobe emitted {len(problem_lines)} unclassified warning-level line(s) — "

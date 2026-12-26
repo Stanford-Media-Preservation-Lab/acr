@@ -3,9 +3,9 @@
 This is a fresh, independent reimplementation of smpl_qc_v210.py's
 analyze_frame_durations() (same algorithm, same thresholds), not an import of
 that standalone script — see CLAUDE.md for why. classify_frame_timing() is a
-pure function, used unchanged by both vendor-qc and donor-triage; each mode's
-orchestrator (modes/vendor_qc.py, modes/donor_triage.py) maps the resulting
-FrameStats.classification to severity differently — donor-triage never
+pure function, used unchanged by both vendor-qc and accessioned-doc; each mode's
+orchestrator (modes/vendor_qc.py, modes/accessioned_doc.py) maps the resulting
+FrameStats.classification to severity differently — accessioned-doc never
 asserts SPIN_DOWN-vs-DROPPED_FRAMES as an actionable verdict the way vendor-qc
 does, since donor material may have legitimately intentional VFR that tape-
 capture assumptions don't apply to.
@@ -28,7 +28,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Optional
 
-from sqc.report.schema import FrameStats
+from acr.report.schema import FrameStats
 
 DEFAULT_THRESHOLDS = {
     "spin_down_zone": 0.97,
