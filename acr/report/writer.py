@@ -1,6 +1,6 @@
 """Per-file JSON report writing and resume-by-JSON-existence logic.
 
-sqc resumes by checking whether a file's JSON report already exists (and
+acr resumes by checking whether a file's JSON report already exists (and
 represents a completed run), not by re-scanning log text — see logs.py's
 docstring for why this is a deliberate departure from srw/vdg's convention.
 """
@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from sqc.report.schema import FileReport
+from acr.report.schema import FileReport
 
 
 def report_path_for(report_dir: Path, source_path: Path) -> Path:

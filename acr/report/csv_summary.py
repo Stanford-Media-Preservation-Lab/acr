@@ -2,7 +2,7 @@
 
 Extends smpl_qc_v210.py's working to_csv_row()/CSV_COLUMNS pattern with
 `mode` and `matched_patterns` columns, plus mode-specific extensions
-(vendor-qc adds `profile`; donor-triage omits it).
+(vendor-qc adds `profile`; accessioned-doc omits it).
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from sqc.report.schema import FileReport
+from acr.report.schema import FileReport
 
 BASE_CSV_COLUMNS = [
     "filename", "mode", "overall_status", "file_size_bytes",
@@ -21,7 +21,7 @@ BASE_CSV_COLUMNS = [
 ]
 
 VENDOR_QC_CSV_COLUMNS = BASE_CSV_COLUMNS[:2] + ["profile"] + BASE_CSV_COLUMNS[2:]
-DONOR_TRIAGE_CSV_COLUMNS = BASE_CSV_COLUMNS
+ACCESSIONED_DOC_CSV_COLUMNS = BASE_CSV_COLUMNS
 
 
 def _probe_video_stream(probe_data: dict) -> dict:
@@ -67,7 +67,7 @@ def to_csv_row(report: FileReport) -> dict:
 
 
 def write_csv(reports: list[FileReport], csv_path: Path, mode: str) -> None:
-    columns = VENDOR_QC_CSV_COLUMNS if mode == "vendor_qc" else DONOR_TRIAGE_CSV_COLUMNS
+    columns = VENDOR_QC_CSV_COLUMNS if mode == "vendor_qc" else ACCESSIONED_DOC_CSV_COLUMNS
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=columns, extrasaction="ignore")

@@ -1,9 +1,9 @@
 """Stdlib logging setup.
 
-sqc uses Python's logging module with real levels rather than the hand-rolled
+acr uses Python's logging module with real levels rather than the hand-rolled
 text-log convention used by srw/vdg. Those tools narrate a linear, resumable
 step sequence and their resume system depends on re-scanning log text for
-"Step N" success markers. sqc has no such need — resume is decided by whether
+"Step N" success markers. acr has no such need — resume is decided by whether
 a per-file JSON report already exists (see report/writer.py), not by parsing
 log lines — so structured levels that map directly onto CheckResult severities
 (FAIL->ERROR, WARN->WARNING, PASS/INFO->DEBUG/INFO) are a better fit.
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 
-def setup_logging(log_path: Path, logger_name: str = "sqc") -> logging.Logger:
+def setup_logging(log_path: Path, logger_name: str = "acr") -> logging.Logger:
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     log = logging.getLogger(logger_name)

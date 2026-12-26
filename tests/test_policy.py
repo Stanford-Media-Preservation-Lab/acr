@@ -1,6 +1,6 @@
 import pytest
 
-from sqc.policy import load_profile, resolve_profile_path
+from acr.policy import load_profile, resolve_profile_path
 
 VALID_PROFILE = """
 [profile]

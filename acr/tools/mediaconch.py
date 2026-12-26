@@ -29,7 +29,7 @@ def run_mediaconch(
     """Run mediaconch once against a list of files, with an isolated HOME.
 
     MediaConch reads/writes user-specific config/cache under HOME; a fresh,
-    auto-cleaned temp HOME per call means concurrent sqc batch workers never
+    auto-cleaned temp HOME per call means concurrent acr batch workers never
     collide on that state.
     """
     args = ["mediaconch", "-p", str(policy_path)]
@@ -38,7 +38,7 @@ def run_mediaconch(
     elif xml_format:
         args.append("-fx")
     args.extend(str(f) for f in files)
-    with tempfile.TemporaryDirectory(prefix="sqc-mediaconch-home-") as home_dir:
+    with tempfile.TemporaryDirectory(prefix="acr-mediaconch-home-") as home_dir:
         env = {**os.environ, "HOME": home_dir}
         return subprocess.run(args, capture_output=True, text=True, env=env)
 

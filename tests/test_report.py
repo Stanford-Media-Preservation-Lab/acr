@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from sqc.report.csv_summary import to_csv_row, write_csv
-from sqc.report.schema import CheckResult, FileReport, FrameStats, worst
-from sqc.report.writer import (
+from acr.report.csv_summary import to_csv_row, write_csv
+from acr.report.schema import CheckResult, FileReport, FrameStats, worst
+from acr.report.writer import (
     load_json_report,
     report_path_for,
     should_skip_for_resume,
@@ -25,14 +25,14 @@ class TestWorst:
 
 class TestFileReportAdd:
     def test_add_updates_overall_status(self):
-        report = FileReport(path=Path("f.mov"), mode="donor_triage")
+        report = FileReport(path=Path("f.mov"), mode="accessioned_doc")
         report.add(CheckResult("c1", "PASS", "ok"))
         assert report.overall_status == "PASS"
         report.add(CheckResult("c2", "FAIL", "bad"))
         assert report.overall_status == "FAIL"
 
     def test_add_tracks_matched_patterns(self):
-        report = FileReport(path=Path("f.mov"), mode="donor_triage")
+        report = FileReport(path=Path("f.mov"), mode="accessioned_doc")
         report.add(CheckResult("c1", "WARN", "x", pattern_id="VFR_TAIL_ARTIFACT"))
         assert report.matched_patterns == ["VFR_TAIL_ARTIFACT"]
         report.add(CheckResult("c2", "WARN", "y", pattern_id="VFR_TAIL_ARTIFACT"))
@@ -71,13 +71,13 @@ class TestShouldSkipForResume:
         assert should_skip_for_resume(tmp_path, Path("missing.mov")) is False
 
     def test_completed_report_means_skip(self, tmp_path):
-        report = FileReport(path=Path("done.mov"), mode="donor_triage")
+        report = FileReport(path=Path("done.mov"), mode="accessioned_doc")
         report.add(CheckResult("c", "PASS", "ok"))
         write_json_report(report, tmp_path)
         assert should_skip_for_resume(tmp_path, Path("done.mov")) is True
 
     def test_tool_failure_report_is_never_skipped(self, tmp_path):
-        report = FileReport(path=Path("crashed.mov"), mode="donor_triage", overall_status="TOOL_FAILURE")
+        report = FileReport(path=Path("crashed.mov"), mode="accessioned_doc", overall_status="TOOL_FAILURE")
         write_json_report(report, tmp_path)
         assert should_skip_for_resume(tmp_path, Path("crashed.mov")) is False
 
@@ -88,16 +88,16 @@ class TestCsvSummary:
         row = to_csv_row(report)
         assert row["profile"] == "v210_quad_ntsc"
 
-    def test_to_csv_row_omits_profile_key_for_donor_triage(self):
-        report = FileReport(path=Path("f.mov"), mode="donor_triage")
+    def test_to_csv_row_omits_profile_key_for_accessioned_doc(self):
+        report = FileReport(path=Path("f.mov"), mode="accessioned_doc")
         row = to_csv_row(report)
         assert "profile" not in row
 
     def test_write_csv_produces_expected_header(self, tmp_path):
-        report = FileReport(path=Path("f.mov"), mode="donor_triage")
+        report = FileReport(path=Path("f.mov"), mode="accessioned_doc")
         report.add(CheckResult("c", "PASS", "ok"))
         csv_path = tmp_path / "summary.csv"
-        write_csv([report], csv_path, mode="donor_triage")
+        write_csv([report], csv_path, mode="accessioned_doc")
         content = csv_path.read_text()
         assert "filename" in content.splitlines()[0]
         assert "f.mov" in content

@@ -2,7 +2,7 @@
 
 Mirrors srw's STEP_DEPENDENCIES / tools_needed_for_range() / check_dependencies()
 pattern, keyed by analysis layer instead of numbered step. Install hints are
-OS-aware (Homebrew on macOS, apt on Ubuntu) since sqc, like vdg, targets both
+OS-aware (Homebrew on macOS, apt on Ubuntu) since acr, like vdg, targets both
 platforms — unlike srw which is Ubuntu-only.
 """
 

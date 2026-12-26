@@ -1,15 +1,15 @@
 """Unit tests for cli.py's argparse wiring and defaults.
 
 Only argument-parsing behavior is tested here — actual mode execution
-(run_vendor_qc/run_donor_triage) shells out to real tools via batch.py and
+(run_vendor_qc/run_accessioned_doc) shells out to real tools via batch.py and
 is validated manually, matching srw/vdg's convention of not unit-testing
 the subprocess-launching orchestration paths.
 """
 
 from pathlib import Path
 
-from sqc.cli import DONOR_TRIAGE_EPILOG, VENDOR_QC_EPILOG, build_arg_parser
-from sqc.config import DEFAULT_DONOR_TRIAGE_EXTENSIONS
+from acr.cli import ACCESSIONED_DOC_EPILOG, VENDOR_QC_EPILOG, build_arg_parser
+from acr.config import DEFAULT_ACCESSIONED_DOC_EXTENSIONS
 
 
 class TestTopLevelParser:
@@ -76,19 +76,19 @@ class TestVendorQcArgParsing:
             pass
 
 
-class TestDonorTriageArgParsing:
+class TestAccessionedDocArgParsing:
     def test_defaults(self):
         parser = build_arg_parser()
-        args = parser.parse_args(["donor-triage", "input_dir"])
-        assert args.command == "donor-triage"
-        assert args.extensions == list(DEFAULT_DONOR_TRIAGE_EXTENSIONS)
+        args = parser.parse_args(["accessioned-doc", "input_dir"])
+        assert args.command == "accessioned-doc"
+        assert args.extensions == list(DEFAULT_ACCESSIONED_DOC_EXTENSIONS)
         assert args.strict_decode_check is True  # on by default, unlike vendor-qc
         assert args.resume is True
         assert args.full is False
 
     def test_no_strict_decode_check_flag(self):
         parser = build_arg_parser()
-        args = parser.parse_args(["donor-triage", "--no-strict-decode-check", "input_dir"])
+        args = parser.parse_args(["accessioned-doc", "--no-strict-decode-check", "input_dir"])
         assert args.strict_decode_check is False
 
     def test_custom_extensions(self):
@@ -96,7 +96,7 @@ class TestDonorTriageArgParsing:
         # --extensions, or argparse greedily consumes it as an extra
         # extension value — see cli.py's module docstring / MANUAL.md.
         parser = build_arg_parser()
-        args = parser.parse_args(["donor-triage", "input_dir", "--extensions", ".mov", ".mp4"])
+        args = parser.parse_args(["accessioned-doc", "input_dir", "--extensions", ".mov", ".mp4"])
         assert args.extensions == [".mov", ".mp4"]
 
 
@@ -105,5 +105,18 @@ class TestHelpEpilogs:
         assert "--profiles-dir" in VENDOR_QC_EPILOG
         assert "v210_quad_ntsc" in VENDOR_QC_EPILOG
 
-    def test_donor_triage_epilog_mentions_no_policy(self):
-        assert "No MediaConch policy" in DONOR_TRIAGE_EPILOG
+    def test_accessioned_doc_epilog_mentions_no_policy(self):
+        assert "No MediaConch policy" in ACCESSIONED_DOC_EPILOG
+
+
+class TestLegacyModeName:
+    def test_donor_triage_is_accepted_as_hidden_alias(self):
+        parser = build_arg_parser()
+        args = parser.parse_args(["donor-triage", "input_dir"])
+        assert args.command == "donor-triage"  # main() normalizes this to accessioned-doc
+        assert args.func.__name__ == "run_accessioned_doc"
+
+    def test_alias_is_not_listed_in_help(self):
+        help_text = build_arg_parser().format_help()
+        assert "accessioned-doc" in help_text
+        assert "donor-triage" not in help_text

@@ -1,6 +1,6 @@
 """Batch orchestration: ProcessPoolExecutor, resume, per-file failure isolation.
 
-Uses ProcessPoolExecutor (not srw.batch's ThreadPoolExecutor) because sqc
+Uses ProcessPoolExecutor (not srw.batch's ThreadPoolExecutor) because acr
 dispatches per-file tool calls from within a single Python process — real
 parallelism across files needs a process pool, unlike srw.batch which just
 launches whole `srw run` subprocesses (already separate OS processes, so
@@ -22,9 +22,9 @@ from typing import Callable
 
 from tqdm import tqdm
 
-from sqc.config import BatchConfig
-from sqc.report.schema import FileReport
-from sqc.report.writer import load_json_report, should_skip_for_resume, write_json_report
+from acr.config import BatchConfig
+from acr.report.schema import FileReport
+from acr.report.writer import load_json_report, should_skip_for_resume, write_json_report
 
 
 def _run_worker_safe(worker_fn: Callable, path: Path, mode: str, mode_config) -> FileReport:
@@ -70,7 +70,7 @@ def run_batch(
             executor.submit(_run_worker_safe, worker_fn, f, mode, mode_config): f
             for f in to_process
         }
-        for future in tqdm(as_completed(futures), total=len(futures), desc=f"sqc {mode}"):
+        for future in tqdm(as_completed(futures), total=len(futures), desc=f"acr {mode}"):
             f = futures[future]
             report = future.result()  # _run_worker_safe never raises
             results.append(report)

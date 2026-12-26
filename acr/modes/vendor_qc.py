@@ -6,7 +6,7 @@ sections (generalized from smpl_qc_v210.py's check_video_stream()/
 check_audio_streams(), parametrized by the loaded profile instead of a
 hardcoded POLICY_DEFAULTS dict), the MediaConch policy XML check, and the
 full VFR taxonomy with full severity mapping (SPIN_DOWN/TIMEBASE_ROUNDING are
-WARN, DROPPED_FRAMES is FAIL) — vendor-qc, unlike donor-triage, treats this
+WARN, DROPPED_FRAMES is FAIL) — vendor-qc, unlike accessioned-doc, treats this
 classification as an actionable verdict because it's checking against a
 written vendor spec for known tape-digitization equipment.
 """
@@ -16,14 +16,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from sqc.analysis.crosscheck import run_crosscheck
-from sqc.analysis.frame_timing import classify_frame_timing
-from sqc.analysis.patterns import get_pattern
-from sqc.config import VendorQCConfig
-from sqc.policy import PolicyProfile, load_profile
-from sqc.report.schema import CheckResult, FileReport
-from sqc.tools import exiftool, ffmpeg_null, ffprobe, mediaconch, mediainfo, mediatrace
-from sqc.util import parse_rational, to_int
+from acr.analysis.crosscheck import run_crosscheck
+from acr.analysis.frame_timing import classify_frame_timing
+from acr.analysis.patterns import get_pattern
+from acr.config import VendorQCConfig
+from acr.policy import PolicyProfile, load_profile
+from acr.report.schema import CheckResult, FileReport
+from acr.tools import exiftool, ffmpeg_null, ffprobe, mediaconch, mediainfo, mediatrace
+from acr.util import parse_rational, to_int
 
 
 def _capture_quirk_input_args(profile: PolicyProfile) -> Optional[list[str]]:

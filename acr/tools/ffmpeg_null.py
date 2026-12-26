@@ -5,8 +5,8 @@ glitches that metadata-only checks miss entirely). Run in two passes:
   1. Permissive (no -xerror): captures the full warning/error log.
   2. Strict (-xerror): exits non-zero on the first hard error — a clean
      pass/fail signal, but a full decode, so it's not free on large files
-     (see modes/vendor_qc.py and modes/donor_triage.py for the per-mode
-     default: on for donor-triage, opt-in for vendor-qc).
+     (see modes/vendor_qc.py and modes/accessioned_doc.py for the per-mode
+     default: on for accessioned-doc, opt-in for vendor-qc).
 Always run at -loglevel warning — the default level misses many interesting
 non-fatal codec complaints.
 """
@@ -17,7 +17,7 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
-from sqc.report.schema import CheckResult
+from acr.report.schema import CheckResult
 
 TIMEOUT_NULL_PASS = None  # a full decode of a large uncompressed master can take a while
 

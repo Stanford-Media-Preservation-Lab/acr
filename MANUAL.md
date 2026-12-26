@@ -1,13 +1,13 @@
-# sqc Manual
+# acr Manual
 
 ## Directory structure
 
 ```
-sqc/
-├── bin/sqc                  # thin wrapper for running without install
-├── sqc/
+acr/
+├── bin/acr                  # thin wrapper for running without install
+├── acr/
 │   ├── cli.py                # argparse subcommands, dispatch
-│   ├── config.py              # BatchConfig / VendorQCConfig / DonorTriageConfig
+│   ├── config.py              # BatchConfig / VendorQCConfig / AccessionedDocConfig
 │   ├── intake.py               # file discovery
 │   ├── batch.py                 # ProcessPoolExecutor orchestration, resume
 │   ├── deps.py                   # external tool presence checks
@@ -16,7 +16,7 @@ sqc/
 │   ├── util.py                      # small parsing helpers
 │   ├── tools/                        # subprocess wrappers, one per external tool
 │   ├── analysis/                      # crosscheck, frame timing, pattern registry
-│   ├── modes/                          # vendor_qc.py, donor_triage.py orchestration
+│   ├── modes/                          # vendor_qc.py, accessioned_doc.py orchestration
 │   └── report/                          # schema, CSV, JSON writer
 ├── profiles/                # bundled policy profile TOML files
 ├── MediaConch/               # MediaConch policy XML files (referenced by profiles)
@@ -31,7 +31,7 @@ sqc/
 |---|---|---|
 | `input` | — | File or directory (scanned recursively) |
 | `--extensions` | mode-dependent | Extensions to scan for |
-| `--report-dir` | `./sqc_reports` | Per-file JSON report directory |
+| `--report-dir` | `./acr_reports` | Per-file JSON report directory |
 | `--csv` | `<report-dir>/summary.csv` | CSV summary path |
 | `--log-file` | timestamped | Run log path |
 | `--workers` | none (one per file) | Parallel worker processes — **never guess this from CPU count**; this workload is typically I/O-bound. Measure your machine's real ceiling with `iostat -x 1` / `iotop` while increasing concurrency, don't assume one from core count. |
@@ -42,12 +42,12 @@ sqc/
 > consumes whatever follows it on the command line — `--extensions .mov
 > input_dir` reads `input_dir` as a third extension instead of the input
 > path. Put the positional `input` argument *before* `--extensions`:
-> `sqc <mode> input_dir --extensions .mov .mp4`.
+> `acr <mode> input_dir --extensions .mov .mp4`.
 
-### `sqc vendor-qc`
+### `acr vendor-qc`
 
 ```
-sqc vendor-qc --profile NAME_OR_PATH [options] INPUT
+acr vendor-qc --profile NAME_OR_PATH [options] INPUT
 ```
 
 | Flag | Default | Meaning |
@@ -68,10 +68,10 @@ applicable the tuning even is: the specific "tail-only anomaly" tuning came
 from one vendor's 2" Quad/VTR/TBC signal chain, not a general-purpose knob
 every run needs. See CLAUDE.md's "VFR taxonomy de-emphasis" entry.
 
-### `sqc donor-triage`
+### `acr accessioned-doc`
 
 ```
-sqc donor-triage [options] INPUT
+acr accessioned-doc [options] INPUT
 ```
 
 | Flag | Default | Meaning |
@@ -113,7 +113,7 @@ container's packet-duration index, no pixel decode) and classifies into:
   capture or transfer failure
 
 **vendor-qc** treats this as an actionable verdict (SPIN_DOWN/TIMEBASE_ROUNDING
-→ WARN, DROPPED_FRAMES → FAIL, with a recommended remediation). **donor-triage**
+→ WARN, DROPPED_FRAMES → FAIL, with a recommended remediation). **accessioned-doc**
 only ever reports "VFR detected" generically — it never asserts spin-down vs.
 drops, since donor material (raw camera cards, edited masters) may have
 legitimately intentional VFR that tape-capture assumptions don't apply to.
@@ -126,7 +126,7 @@ legitimately intentional VFR that tape-capture assumptions don't apply to.
 | `audio[i]_codec` / `audio[i]_bit_depth` / `audio[i]_sample_rate` | Direct checks against the profile's `[audio]` section, per audio stream |
 | `mediaconch_policy` | Runs the profile's referenced MediaConch policy XML |
 
-### donor-triage only
+### accessioned-doc only
 
 | Check | What it does |
 |---|---|
@@ -190,11 +190,11 @@ known-good delivery file.
 ## Known pattern library
 
 `analysis/patterns.py` — a registry of recurring anomaly signatures, each
-with a default (vendor-qc) severity, an optional donor-triage override, a
+with a default (vendor-qc) severity, an optional accessioned-doc override, a
 cause, and a remediation. Detectors set `CheckResult.pattern_id` when they
 match one of these; severity is resolved per-mode at report-assembly time.
 
-| Pattern ID | vendor-qc | donor-triage | Cause |
+| Pattern ID | vendor-qc | accessioned-doc | Cause |
 |---|---|---|---|
 | `VFR_TAIL_ARTIFACT` | WARN | WARN | VTR head spin-down |
 | `VFR_TIMEBASE_ROUNDING` | WARN | WARN | Non-multiple-of-30000 timescale |
@@ -211,7 +211,7 @@ match one of these; severity is resolved per-mode at report-assembly time.
 **Per-file JSON** (`<report-dir>/<stem>_qc.json`):
 ```json
 {
-  "tool": "sqc v0.1.0",
+  "tool": "acr v0.1.0",
   "mode": "vendor_qc",
   "profile": "v210_quad_ntsc",
   "timestamp": "...",
@@ -244,13 +244,13 @@ anomalous_frame_type, trim_duration_s, matched_patterns, error`.
 
 - **Structured JSON + CSV + stdlib `logging`, not a hand-rolled text log.**
   `srw`/`vdg` use a hand-rolled `write_log()` because their resume systems
-  depend on re-scanning log text for step-completion markers. `sqc` resumes
+  depend on re-scanning log text for step-completion markers. `acr` resumes
   by checking whether a file's JSON report already exists, so that
   constraint doesn't apply — stdlib logging levels map directly onto check
   severities (FAIL→ERROR, WARN→WARNING).
 - **`ProcessPoolExecutor`, not `srw.batch`'s `ThreadPoolExecutor`.** `srw
   batch` parallelizes whole `srw run` subprocesses (already separate OS
-  processes). `sqc` dispatches per-file tool calls from within one Python
+  processes). `acr` dispatches per-file tool calls from within one Python
   process, so real parallelism needs a process pool.
 - **No hardcoded parallelism default.** `--workers` defaults to one slot per
   file, never a CPU-count-derived guess — this workload is typically
@@ -259,19 +259,19 @@ anomalous_frame_type, trim_duration_s, matched_patterns, error`.
 - **The VFR taxonomy (`analysis/frame_timing.py`) is a fresh reimplementation**
   of the logic developed in `smpl_qc_v210.py` for the original 2" Quad
   vendor delivery investigation, not an import of that standalone script.
-  This keeps `sqc` self-contained and leaves open whether `smpl_qc_v210.py`
+  This keeps `acr` self-contained and leaves open whether `smpl_qc_v210.py`
   and its companion scripts (`smpl_transcode_ffv1.py`, `qt_timescale_fix.py`)
-  get folded into `sqc` later or stay standalone — that decision hadn't been
+  get folded into `acr` later or stay standalone — that decision hadn't been
   made as of v1.
-- **donor-triage never asserts SPIN_DOWN-vs-DROPPED_FRAMES as a verdict.**
+- **accessioned-doc never asserts SPIN_DOWN-vs-DROPPED_FRAMES as a verdict.**
   That distinction is tape-digitization domain knowledge (a VTR transport
   decelerating vs. a capture system silently concealing a dropped frame);
   arbitrary donor material (raw camera cards, edited masters) may have
-  genuinely intentional VFR that those assumptions don't fit, so donor-triage
+  genuinely intentional VFR that those assumptions don't fit, so accessioned-doc
   reports the detection generically and lets a human decide.
 - **`mediaconch_policy` checks run one file per worker, not batched across
   the whole delivery** the way `srw`'s `validate_files_against_policy()`
-  batches many files into one CLI call. `sqc`'s architecture parallelizes at
+  batches many files into one CLI call. `acr`'s architecture parallelizes at
   the file level (one `ProcessPoolExecutor` worker handles one file
   end-to-end), which is a different shape than `srw run`'s single-threaded,
   batched-CLI-call optimization. For very large deliveries, a future

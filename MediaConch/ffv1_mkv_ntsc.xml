@@ -3,7 +3,7 @@
   MediaConch policy for FFV1 version 3 Matroska NTSC.
   Assembled from vrecord's MediaConch policy fragment library (CC BY 4.0):
   https://github.com/amiaopensource/vrecord
-  Adapted for use in sqc — Stanford Media Preservation Lab.
+  Adapted for use in acr — Stanford Media Preservation Lab.
 
   Fragment sources (vrecord variable names):
     CONTAINER_MATROSKA_TEST, CONTAINER_GENERAL_TEST,

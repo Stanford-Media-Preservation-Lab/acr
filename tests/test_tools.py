@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from sqc.tools import ffprobe, mediaconch, mediainfo
+from acr.tools import ffprobe, mediaconch, mediainfo
 
 
 class FakeCompletedProcess:

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-DEFAULT_DONOR_TRIAGE_EXTENSIONS = [
+DEFAULT_ACCESSIONED_DOC_EXTENSIONS = [
     ".mov", ".mp4", ".mkv", ".mxf", ".avi", ".wav", ".dv", ".m4v",
 ]
 
@@ -41,6 +41,6 @@ class VendorQCConfig:
 
 
 @dataclass
-class DonorTriageConfig:
+class AccessionedDocConfig:
     batch: BatchConfig
     strict_decode_check: bool = True  # default on — this mode's whole point is "tell me if it's broken"
