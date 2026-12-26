@@ -67,7 +67,7 @@ on `PATH`.
 ## 5. Install acr
 
 ```bash
-pipx install git+https://github.com/michaelangeletti/acr.git
+pipx install git+https://github.com/Stanford-Media-Preservation-Lab/acr.git
 ```
 
 pipx installs the console script into an isolated environment, matching this
@@ -81,7 +81,7 @@ pipx reinstall acr
 ### Development install (contributing to acr itself)
 
 ```bash
-git clone https://github.com/michaelangeletti/acr.git
+git clone https://github.com/Stanford-Media-Preservation-Lab/acr.git
 cd acr
 pip3 install -e .
 ```

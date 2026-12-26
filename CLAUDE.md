@@ -3,8 +3,8 @@
 > **Naming:** acr (Accession Condition Report) was called `sqc` up to v0.3.0, and
 > its no-spec mode was `donor-triage` (now `accessioned-doc`; `donor-triage`
 > remains a hidden alias). The history below was edited to use the new names;
-> the GitHub repository and the install URLs in INSTALL_*.md are renamed
-> separately (see v0.4.0 entry).
+> the GitHub repository is renamed to `acr` separately, after the rename
+> branch is merged (see v0.4.0 entry).
 
 Context for continuing development on this project. For usage/install docs
 see [README.md](README.md), [MANUAL.md](MANUAL.md), [INSTALL_MACOS.md](INSTALL_MACOS.md),
@@ -58,10 +58,11 @@ real local files (see "Verification done so far" below).
     `accessioned_doc`, JSON `mode` value `accessioned_doc`); `donor-triage`
     is kept as a hidden CLI alias that prints a note and runs `accessioned-doc`.
   - Pattern field `triage_severity` renamed `accessioned_doc_severity`.
-  - Still to do outside this branch: rename the GitHub repository to `acr`
-    after merging, and fix the org in the install URLs in INSTALL_*.md
-    (they say `michaelangeletti/...`; the repo lives at
-    `Stanford-Media-Preservation-Lab/...`).
+  - Install URLs in INSTALL_*.md now point to
+    `Stanford-Media-Preservation-Lab/acr` (the correct org; they previously
+    said `michaelangeletti/...`). That URL works only after the GitHub
+    repository is renamed from `sqc` to `acr`, which is done by Michael
+    after this branch is merged.
 
 - **v0.3.0: vrecord-derived MediaConch policies, per-rule failure output, test media.**
   - Replaced the placeholder `MediaConch/v210_quad_ntsc.xml` with a policy
