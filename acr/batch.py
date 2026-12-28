@@ -81,6 +81,6 @@ def run_batch(
                     "WARN": logging.WARNING,
                 }.get(c.status, logging.DEBUG)
                 log.log(level, f"{f.name}: {c}")
-            log.info(f"{f.name}: {report.overall_status}")
+            log.info(f"{f.name}: {report.file_status}")
 
     return results

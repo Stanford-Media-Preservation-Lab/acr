@@ -245,10 +245,10 @@ class TestCheckNotPerformed:
         assert c.status == "WARN" and c.name == "mediatrace"
         assert "timed out after 300 s" in c.detail and "NOT performed" in c.detail
 
-    def test_other_tool_error_stays_skip_with_reason(self):
+    def test_other_tool_error_is_warn_with_reason(self):
         from acr.tools.errors import check_not_performed
         c = check_not_performed("mediatrace", "mediatrace", RuntimeError("mediaconch -mt exited 1: database is locked"))
-        assert c.status == "SKIP" and "database is locked" in c.detail
+        assert c.status == "WARN" and "database is locked" in c.detail and "NOT performed" in c.detail
 
     def test_timeout_makes_file_warn_not_pass(self, monkeypatch, tmp_path):
         f = tmp_path / "f.mov"

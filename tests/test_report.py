@@ -101,3 +101,51 @@ class TestCsvSummary:
         content = csv_path.read_text()
         assert "filename" in content.splitlines()[0]
         assert "f.mov" in content
+
+
+class TestFileStatus:
+    """File-level words: FAILED / DOCUMENTED / CLEAN (accessioned-doc), BLOCKING / WARNING / PASS (vendor-qc)."""
+
+    def _report(self, mode, *statuses):
+        r = FileReport(path=Path("f.mov"), mode=mode)
+        for i, s in enumerate(statuses):
+            r.add(CheckResult(f"c{i}", s, "x"))
+        return r
+
+    def test_accessioned_doc_words(self):
+        assert self._report("accessioned_doc", "PASS", "INFO", "SKIP").file_status == "CLEAN"
+        assert self._report("accessioned_doc", "PASS", "WARN").file_status == "DOCUMENTED"
+        assert self._report("accessioned_doc", "WARN", "FAIL").file_status == "FAILED"
+
+    def test_vendor_qc_words(self):
+        assert self._report("vendor_qc", "PASS").file_status == "PASS"
+        assert self._report("vendor_qc", "WARN").file_status == "WARNING"
+        assert self._report("vendor_qc", "FAIL", "WARN").file_status == "BLOCKING"
+
+    def test_no_checks_is_clean(self):
+        assert FileReport(path=Path("f.mov"), mode="accessioned_doc").file_status == "CLEAN"
+
+    def test_tool_failure_is_outside_the_status_sets(self):
+        r = FileReport(path=Path("f.mov"), mode="accessioned_doc", overall_status="TOOL_FAILURE")
+        assert r.file_status == "TOOL_FAILURE"
+
+    def test_json_has_file_status_worst_check_and_remediation(self):
+        r = self._report("accessioned_doc", "WARN", "FAIL")
+        d = r.to_json_dict()
+        assert d["file_status"] == "FAILED" and d["worst_check_status"] == "FAIL"
+        assert len(d["remediation"]) == 1 and d["remediation"][0].startswith("c1:")
+
+    def test_remediation_uses_the_pattern_text(self):
+        r = FileReport(path=Path("f.mov"), mode="accessioned_doc")
+        r.add(CheckResult("moov_atom", "FAIL", "No moov atom", pattern_id="MISSING_MOOV_ATOM"))
+        assert r.remediation[0].startswith("moov_atom: ") and len(r.remediation[0]) > 30
+
+    def test_clean_and_documented_files_have_no_remediation(self):
+        assert self._report("accessioned_doc", "WARN").remediation == []
+
+    def test_round_trip_keeps_worst_check_and_reads_old_reports(self):
+        r = self._report("accessioned_doc", "WARN")
+        back = FileReport.from_json_dict(r.to_json_dict(), Path("f.mov"))
+        assert back.file_status == "DOCUMENTED"
+        old = r.to_json_dict(); old.pop("worst_check_status"); old["overall_status"] = "FAIL"
+        assert FileReport.from_json_dict(old, Path("f.mov")).file_status == "FAILED"

@@ -20,6 +20,34 @@ def worst(*statuses: str) -> str:
     return min(statuses, key=lambda s: STATUS_ORDER.get(s, 99))
 
 
+# File-level status words, one set per mode. A check says PASS/WARN/FAIL; a file gets
+# one of these words, so "FAIL" always means one check and never a whole file.
+#   accessioned-doc: FAILED     = at least one check FAIL
+#                    DOCUMENTED = no FAIL, at least one WARN
+#                    CLEAN      = every check that applies ran and found nothing
+#   vendor-qc:       BLOCKING / WARNING / PASS, the same way
+# A check that should have run but could not (tool error or timeout) is a WARN, not a SKIP,
+# so it keeps a file from being CLEAN. TOOL_FAILURE (the file was not examined) is outside
+# both sets.
+FILE_STATUS_WORDS = {
+    "accessioned_doc": {"FAIL": "FAILED", "WARN": "DOCUMENTED", "CLEAN": "CLEAN"},
+    "vendor_qc": {"FAIL": "BLOCKING", "WARN": "WARNING", "CLEAN": "PASS"},
+}
+FILE_STATUS_ORDER = ["TOOL_FAILURE", "FAILED", "BLOCKING", "DOCUMENTED", "WARNING", "CLEAN", "PASS"]
+LEGACY_FILE_STATUS = {"FAIL": "FAIL", "WARN": "WARN", "PASS": "PASS"}
+
+
+def file_status_for(worst_check: str, mode: str) -> str:
+    """Map the worst check status to the file-level word for this mode."""
+    if worst_check == "TOOL_FAILURE":
+        return "TOOL_FAILURE"
+    words = FILE_STATUS_WORDS.get(mode)
+    if words is None:
+        return worst_check
+    key = worst_check if worst_check in ("FAIL", "WARN") else "CLEAN"
+    return words[key]
+
+
 @dataclass
 class CheckResult:
     name: str
@@ -64,6 +92,26 @@ class FileReport:
     error: Optional[str] = None
     tool_versions: dict = field(default_factory=dict)  # which tool versions produced this report
 
+    @property
+    def file_status(self) -> str:
+        """FAILED / DOCUMENTED / CLEAN (accessioned-doc), BLOCKING / WARNING / PASS (vendor-qc)."""
+        return file_status_for(self.overall_status, self.mode)
+
+    @property
+    def remediation(self) -> list:
+        """One line per FAIL check: what to do about it (from the pattern when there is one)."""
+        from acr.analysis.patterns import get_pattern
+        lines = []
+        for c in self.checks:
+            if c.status != "FAIL":
+                continue
+            if c.pattern_id:
+                lines.append(f"{c.name}: {get_pattern(c.pattern_id).remediation}")
+            else:
+                lines.append(f"{c.name}: no standard remediation is recorded for this finding; "
+                             f"see the check detail and decide case by case")
+        return lines
+
     def add(self, result: CheckResult) -> None:
         self.checks.append(result)
         self.overall_status = worst(self.overall_status, result.status)
@@ -89,7 +137,8 @@ class FileReport:
             mode=data.get("mode", ""),
             profile_name=data.get("profile"),
             file_size=data.get("file_size", 0),
-            overall_status=data.get("overall_status", "PASS"),
+            # "worst_check_status" since the file-status rename; older reports said "overall_status"
+            overall_status=data.get("worst_check_status", data.get("overall_status", "PASS")),
             frame_stats=frame_stats,
             matched_patterns=data.get("matched_patterns", []),
             error=data.get("error"),
@@ -110,7 +159,9 @@ class FileReport:
             "timestamp": datetime.now().isoformat(),
             "file": str(self.path),
             "file_size": self.file_size,
-            "overall_status": self.overall_status,
+            "file_status": self.file_status,
+            "worst_check_status": self.overall_status,
+            "remediation": self.remediation,
             "checks": [
                 {
                     "name": c.name,

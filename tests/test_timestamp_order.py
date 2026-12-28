@@ -41,11 +41,11 @@ class TestCheck:
         (c,) = ffmpeg_null.check_timestamp_order(tmp_path / "f.mov", PROBE)
         assert c.status == "PASS"
 
-    def test_copy_failure_without_timestamp_messages_is_skip_with_reason(self, monkeypatch, tmp_path):
+    def test_copy_failure_without_timestamp_messages_is_warn_with_reason(self, monkeypatch, tmp_path):
         monkeypatch.setattr(ffmpeg_null, "run_copy_pass",
                             lambda p, extra=None: (False, "[mov @ 0x1] moov atom not found\n"))
         (c,) = ffmpeg_null.check_timestamp_order(tmp_path / "f.mov", PROBE)
-        assert c.status == "SKIP" and "moov atom not found" in c.detail
+        assert c.status == "WARN" and "moov atom not found" in c.detail and "NOT performed" in c.detail
 
     def test_unknown_stream_index_still_reported(self, monkeypatch, tmp_path):
         monkeypatch.setattr(ffmpeg_null, "run_copy_pass", lambda p, extra=None: (True, R09_LIKE))

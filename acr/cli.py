@@ -27,6 +27,7 @@ from acr.logs import setup_logging
 from acr.modes import accessioned_doc, vendor_qc
 from acr.policy import load_profile
 from acr.report.csv_summary import write_csv
+from acr.report.schema import FILE_STATUS_ORDER
 
 
 
@@ -105,12 +106,12 @@ def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]
 def _summarize(reports, log, csv_path: Path) -> int:
     counts: dict[str, int] = {}
     for r in reports:
-        counts[r.overall_status] = counts.get(r.overall_status, 0) + 1
+        counts[r.file_status] = counts.get(r.file_status, 0) + 1
 
     log.info("=" * 60)
     log.info("SUMMARY")
     log.info(f"  Files processed: {len(reports)}")
-    for status in ("FAIL", "WARN", "PASS", "SKIP", "TOOL_FAILURE"):
+    for status in FILE_STATUS_ORDER:
         if counts.get(status):
             log.info(f"    {status:<12}: {counts[status]}")
     if counts.get("TOOL_FAILURE"):
@@ -118,7 +119,7 @@ def _summarize(reports, log, csv_path: Path) -> int:
                  "fix the problem and rerun, and they will be retried.")
     log.info(f"  CSV summary: {csv_path}")
     log.info("=" * 60)
-    return 1 if counts.get("FAIL") or counts.get("TOOL_FAILURE") else 0
+    return 1 if any(r.overall_status in ("FAIL", "TOOL_FAILURE") for r in reports) else 0
 
 
 def _discover_and_report(input_path: Path, batch: BatchConfig, log) -> list[Path]:

@@ -13,7 +13,7 @@ from pathlib import Path
 from acr.report.schema import FileReport
 
 BASE_CSV_COLUMNS = [
-    "filename", "mode", "overall_status", "file_size_bytes",
+    "filename", "mode", "file_status", "file_size_bytes",
     "video_codec", "width", "height", "fps_rational",
     "audio_codec", "audio_sample_rate",
     "frame_analysis_done", "anomalous_frame_count", "anomalous_frame_type",
@@ -46,7 +46,7 @@ def to_csv_row(report: FileReport) -> dict:
     row = {
         "filename": report.path.name,
         "mode": report.mode,
-        "overall_status": report.overall_status,
+        "file_status": report.file_status,
         "file_size_bytes": report.file_size,
         "video_codec": vs.get("codec_name", ""),
         "width": vs.get("width", ""),

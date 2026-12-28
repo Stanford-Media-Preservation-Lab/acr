@@ -46,4 +46,5 @@ def should_skip_for_resume(report_dir: Path, source_path: Path) -> bool:
     existing = load_json_report(report_dir, source_path)
     if existing is None:
         return False
-    return existing.get("overall_status") != "TOOL_FAILURE"
+    status = existing.get("file_status") or existing.get("overall_status")
+    return status != "TOOL_FAILURE"
