@@ -202,3 +202,37 @@ class TestCheckToolsCommand:
     def test_subcommand_parses(self):
         args = build_arg_parser().parse_args(["check-tools"])
         assert args.command == "check-tools"
+
+
+class TestMediaconchIsolatedHome:
+    """Every mediaconch call, including -mt traces, gets its own throwaway HOME,
+    so concurrent workers never contend for the real one (2026-12-27 300 s stall)."""
+
+    def test_mediatrace_runs_with_isolated_home(self, monkeypatch, tmp_path):
+        import os
+        from acr.tools import mediatrace
+        seen = {}
+
+        def fake_run(cmd, **kw):
+            seen["home"] = kw["env"]["HOME"]
+            seen["timeout"] = kw["timeout"]
+            return _completed(0, "<MediaTrace/>", "")
+        monkeypatch.setattr(mediaconch.subprocess, "run", fake_run)
+        mediatrace.run_mediatrace(tmp_path / "f.mov")
+        assert seen["home"] != os.environ.get("HOME")
+        assert "acr-mediaconch-home-" in seen["home"]
+        assert seen["timeout"] == mediatrace.TIMEOUT_MEDIATRACE
+
+    def test_each_call_gets_a_different_home(self, monkeypatch, tmp_path):
+        homes = []
+        monkeypatch.setattr(mediaconch.subprocess, "run",
+                            lambda cmd, **kw: homes.append(kw["env"]["HOME"]) or _completed(0, "", ""))
+        mediaconch.run_mediaconch_isolated(["mediaconch", "-v"])
+        mediaconch.run_mediaconch_isolated(["mediaconch", "-v"])
+        assert homes[0] != homes[1]
+
+    def test_mediatrace_loader_error_is_tool_failure(self, monkeypatch, tmp_path):
+        from acr.tools import mediatrace
+        monkeypatch.setattr(mediaconch.subprocess, "run", lambda *a, **k: _completed(-6, "", DYLD))
+        with pytest.raises(ToolFailure):
+            mediatrace.run_mediatrace(tmp_path / "f.mov")
