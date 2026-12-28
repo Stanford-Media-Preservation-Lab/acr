@@ -34,6 +34,22 @@ EDIT_LIST_KEYFRAME_PHRASE = "missing key frame while searching for timestamp"
 # end of a file; more than this is a finding.
 FRAME_COUNT_TOLERANCE = 1
 
+# File extension -> the ffprobe format_name tokens that count as a match. ffprobe names a
+# whole demuxer family, e.g. "matroska,webm" for .mkv and "mov,mp4,m4a,3gp,3g2,mj2" for
+# every QuickTime/MP4 extension, so the extension itself is often not one of the tokens.
+EXTENSION_FORMATS = {
+    "mkv": {"matroska", "webm"}, "mka": {"matroska", "webm"}, "mks": {"matroska", "webm"},
+    "webm": {"matroska", "webm"},
+    "mov": {"mov"}, "qt": {"mov"}, "mp4": {"mov", "mp4"}, "m4v": {"mov", "mp4"},
+    "m4a": {"mov", "m4a"}, "3gp": {"mov", "3gp"}, "3g2": {"mov", "3g2"}, "mj2": {"mov", "mj2"},
+    "mxf": {"mxf"}, "avi": {"avi"}, "wav": {"wav"}, "w64": {"w64"}, "dv": {"dv"},
+    "mpg": {"mpeg"}, "mpeg": {"mpeg"}, "vob": {"mpeg"}, "m2v": {"mpegvideo", "m4v"},
+    "ts": {"mpegts"}, "mts": {"mpegts"}, "m2ts": {"mpegts"},
+    "flv": {"flv"}, "wmv": {"asf"}, "wma": {"asf"}, "asf": {"asf"},
+    "ogg": {"ogg"}, "ogv": {"ogg"}, "mp3": {"mp3"}, "flac": {"flac"},
+    "aif": {"aiff"}, "aiff": {"aiff"}, "gxf": {"gxf"},
+}
+
 MOOV_REQUIRED_FORMATS = ("mov", "mp4", "m4a", "3gp", "3g2", "mj2")
 
 
@@ -140,7 +156,8 @@ def check_extension_format_match(path: Path, format_name: str) -> list[CheckResu
         return [CheckResult("extension_format_match", "SKIP", "Detected format_name unavailable")]
 
     fmt_tokens = [t.strip().lower() for t in format_name.replace(",", " ").split()]
-    if ext in fmt_tokens or any(ext in t for t in fmt_tokens):
+    accepted = EXTENSION_FORMATS.get(ext, set()) | {ext}
+    if accepted & set(fmt_tokens) or any(ext in t for t in fmt_tokens):
         return [CheckResult("extension_format_match", "PASS", f".{ext} matches detected format {format_name!r}")]
     return [CheckResult(
         "extension_format_match", "WARN",

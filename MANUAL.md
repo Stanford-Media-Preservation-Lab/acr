@@ -112,7 +112,7 @@ Decode failures are summarized, not pasted: the `essence_null_pass_*` details gr
 |---|---|
 | `probe_integrity` | Surfaces ffprobe structural warnings/errors, suppressing known-benign patterns to INFO: AJA's "Unsupported codec with id 0" metadata-track notice, an empty data stream ("All samples ... have zero duration, stream set to be discarded"), and codec-parameter notices for embedded attachments. Anything else ffprobe says is a WARN naming the first line |
 | `edit_list` | An edit list that begins where there is no key frame (ffprobe: "Missing key frame while searching for timestamp") — WARN, pattern `EDIT_LIST_MISSING_KEYFRAME`; players may start late or show a gray or frozen first frame |
-| `extension_format_match` | File extension vs. MediaInfo/ffprobe's *detected* format — extension is never trusted for routing, only compared |
+| `extension_format_match` | File extension vs. MediaInfo/ffprobe's *detected* format — extension is never trusted for routing, only compared. ffprobe names a whole demuxer family (`matroska,webm` for `.mkv`/`.webm`/`.mka`, `mov,mp4,m4a,3gp,3g2,mj2` for every QuickTime/MP4 extension), so a table of known extensions (`EXTENSION_FORMATS` in `analysis/crosscheck.py`) says which names count as a match; an extension not in the table matches only if it appears in the detected name. A missing extension is a WARN |
 | `container_codec_validity` | Flags a video stream whose container-level codec tag didn't resolve to a known codec (Frankenstein-file proxy) |
 | `stream_video_count` / `stream_audio_count` | Stream inventory; multiple video streams flagged as `MULTI_VIDEO_STREAM` |
 | `av_duration_sync` | Audio/video stream duration delta vs. threshold |
