@@ -28,7 +28,10 @@ BENIGN_STDERR_PATTERNS = [
 ]
 
 # ffprobe line for an edit list whose first entry does not start on a key frame (R05).
-EDIT_LIST_KEYFRAME_PHRASE = "missing key frame while searching for timestamp"
+EDIT_LIST_KEYFRAME_PHRASES = (
+    "missing key frame while searching for timestamp",
+    "cannot find an index entry before timestamp",   # the companion line ffprobe prints for the same edit list
+)
 
 # One-frame difference between nb_frames and duration x fps is normal rounding at the
 # end of a file; more than this is a finding.
@@ -65,7 +68,7 @@ def check_probe_integrity(probe_stderr: str) -> list[CheckResult]:
         ln_lower = ln.lower()
         if any(pat in ln_lower for pat in BENIGN_STDERR_PATTERNS):
             benign_lines.append(ln)
-        elif EDIT_LIST_KEYFRAME_PHRASE in ln_lower:
+        elif any(phrase in ln_lower for phrase in EDIT_LIST_KEYFRAME_PHRASES):
             edit_list_lines.append(ln)
         else:
             problem_lines.append(ln)

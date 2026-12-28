@@ -25,6 +25,11 @@ from acr.report.schema import CheckResult
 GAP_THRESHOLD_S = 0.005
 CLUSTER_JOIN_S = 1.0     # gaps closer together than this belong to one burst
 MAX_AUDIO_STREAMS = 8
+# Real dropouts leave gaps and (almost) no overlaps. When overlaps are about as common as
+# gaps the timestamps themselves are unreliable (R09: 36,583 gaps and 60,787 overlaps) and
+# "missing audio" cannot be measured from them.
+IRREGULAR_MIN_OVERLAPS = 10
+IRREGULAR_OVERLAP_TO_GAP_RATIO = 0.5
 MAX_CLUSTERS_SHOWN = 4
 
 
@@ -38,6 +43,12 @@ class AudioGapStats:
     @property
     def total_missing_s(self) -> float:
         return sum(length for _, length in self.gaps)
+
+    @property
+    def irregular(self) -> bool:
+        """Timestamps jump both ways so often that gap sizes mean nothing."""
+        return (self.overlaps >= IRREGULAR_MIN_OVERLAPS
+                and self.overlaps >= IRREGULAR_OVERLAP_TO_GAP_RATIO * len(self.gaps))
 
 
 def analyze_audio_packets(
@@ -145,6 +156,11 @@ def check_audio_timestamp_gaps(path: Path, probe: dict, mode: str) -> list[Check
         stats = analyze_audio_packets(ffprobe.get_audio_packet_timing(path, i))
         if stats.packets == 0:
             results.append(CheckResult("audio_timestamp_gaps", "SKIP", f"{label}: no audio packets with timestamps"))
+        elif stats.irregular:
+            results.append(CheckResult(
+                "audio_timestamp_gaps", "SKIP",
+                f"{label}: timestamps are too irregular to measure gaps ({len(stats.gaps):,} gaps and "
+                f"{stats.overlaps:,} overlaps among {stats.packets:,} packets); see packet_timestamp_order"))
         elif stats.gaps:
             pattern = get_pattern("AUDIO_TIMESTAMP_GAPS")
             results.append(CheckResult(
