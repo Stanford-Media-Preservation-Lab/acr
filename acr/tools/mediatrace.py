@@ -9,11 +9,10 @@ policy-check reports, not the trace) — confirmed empirically against a real
 
 from __future__ import annotations
 
-import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from acr.tools.errors import raise_for_tool_failure
+from acr.tools.mediaconch import run_mediaconch_isolated
 
 TIMEOUT_MEDIATRACE = 300  # trace can be slower than a plain probe on large files
 
@@ -53,8 +52,7 @@ def run_mediatrace(path: Path) -> dict:
     Raises RuntimeError on nonzero exit or unparseable XML.
     """
     cmd = ["mediaconch", "-mt", "-fx", str(path)]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_MEDIATRACE)
-    raise_for_tool_failure("mediaconch", r.returncode, r.stderr)
+    r = run_mediaconch_isolated(cmd, timeout=TIMEOUT_MEDIATRACE)
     if r.returncode != 0:
         raise RuntimeError(f"mediaconch -mt exited {r.returncode}: {r.stderr.strip()[:400]}")
     try:

@@ -20,6 +20,7 @@ does not claim the file is good or bad.
 from __future__ import annotations
 
 import signal
+import subprocess
 from typing import Optional
 
 # Phrases printed by the dynamic loader / shell when a program cannot start.
@@ -68,3 +69,18 @@ def raise_for_tool_failure(tool: str, returncode: int, stderr: str) -> None:
     reason = tool_failure_reason(returncode, stderr)
     if reason:
         raise ToolFailure(f"{tool}: {reason}")
+
+
+def check_not_performed(check: str, label: str, exc: BaseException):
+    """CheckResult for a check that could not run because its tool errored.
+
+    A tool *timeout* is a WARN, so the file cannot read as a clean PASS while
+    one of its checks never completed (2026-12-27: mediatrace timed out on one
+    file per batch and that file showed PASS). Any other tool error stays a
+    SKIP, with the real reason in the detail. Either way the check is listed.
+    """
+    from acr.report.schema import CheckResult  # local import: schema imports nothing from tools
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return CheckResult(check, "WARN",
+                           f"{label} timed out after {exc.timeout:g} s — this check was NOT performed")
+    return CheckResult(check, "SKIP", f"{label} failed: {exc}")

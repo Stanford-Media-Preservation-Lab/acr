@@ -40,9 +40,21 @@ def run_mediaconch(
     elif xml_format:
         args.append("-fx")
     args.extend(str(f) for f in files)
+    return run_mediaconch_isolated(args)
+
+
+def run_mediaconch_isolated(args: list[str], timeout: float | None = None) -> subprocess.CompletedProcess:
+    """Run a mediaconch command line with its own throwaway HOME.
+
+    Every mediaconch call that acr makes (policy checks AND `-mt` traces) must
+    go through here: concurrent mediaconch processes sharing one real HOME
+    contend for its config/database files, and one of them can hang until its
+    timeout (seen 2026-12-27: one file per batch stalled for exactly 300 s,
+    the mediatrace timeout).
+    """
     with tempfile.TemporaryDirectory(prefix="acr-mediaconch-home-") as home_dir:
         env = {**os.environ, "HOME": home_dir}
-        result = subprocess.run(args, capture_output=True, text=True, env=env)
+        result = subprocess.run(args, capture_output=True, text=True, env=env, timeout=timeout)
     raise_for_tool_failure("mediaconch", result.returncode, result.stderr)
     return result
 
