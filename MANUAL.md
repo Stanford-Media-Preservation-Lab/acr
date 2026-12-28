@@ -108,12 +108,13 @@ Decode failures are summarized, not pasted: the `essence_null_pass_*` details gr
 
 | Check | What it does |
 |---|---|
-| `probe_integrity` | Surfaces ffprobe structural warnings/errors, suppressing known-benign patterns (e.g. AJA's "Unsupported codec with id 0" metadata-track notice) to INFO |
+| `probe_integrity` | Surfaces ffprobe structural warnings/errors, suppressing known-benign patterns to INFO: AJA's "Unsupported codec with id 0" metadata-track notice, an empty data stream ("All samples ... have zero duration, stream set to be discarded"), and codec-parameter notices for embedded attachments. Anything else ffprobe says is a WARN naming the first line |
+| `edit_list` | An edit list that begins where there is no key frame (ffprobe: "Missing key frame while searching for timestamp") — WARN, pattern `EDIT_LIST_MISSING_KEYFRAME`; players may start late or show a gray or frozen first frame |
 | `extension_format_match` | File extension vs. MediaInfo/ffprobe's *detected* format — extension is never trusted for routing, only compared |
 | `container_codec_validity` | Flags a video stream whose container-level codec tag didn't resolve to a known codec (Frankenstein-file proxy) |
 | `stream_video_count` / `stream_audio_count` | Stream inventory; multiple video streams flagged as `MULTI_VIDEO_STREAM` |
 | `av_duration_sync` | Audio/video stream duration delta vs. threshold |
-| `frame_count_vs_duration` | Video stream's own `nb_frames` vs. `round(duration × fps)` — a non-zero delta is always WARN here; `--full`'s frame-timing classification is what determines if it's benign or a real problem |
+| `frame_count_vs_duration` | Video stream's own `nb_frames` vs. `round(duration × fps)` — a difference of one frame either way is INFO (normal rounding at the end of the file); two or more is WARN, and `--full`'s frame-timing classification is what determines if it's benign or a real problem |
 | `moov_atom` | Cross-checks moov-atom presence against MediaTrace's binary anatomy, for QuickTime/MP4-family containers |
 | `cross_tool_duration` | MediaInfo's reported duration vs. ffprobe's — a mismatch is a truncation/partial-write signal |
 
