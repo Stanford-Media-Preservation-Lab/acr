@@ -149,12 +149,14 @@ def require_working_tools(layers: list[str], log) -> dict[str, str]:
     statuses, functional = run_preflight(tools)
     report = format_report(statuses, functional)
     if not preflight_ok(statuses, functional):
-        sys.exit(
+        print(
             "FATAL ERROR: a required tool is missing or not working. No files were examined.\n"
             f"{report}\n"
             "Fix the tool problem (for Homebrew installs, try `brew upgrade` and `brew reinstall <tool>`), "
-            "then rerun. `acr check-tools` repeats this check on its own."
+            "then rerun. `acr check-tools` repeats this check on its own.",
+            file=sys.stderr,
         )
+        sys.exit(EXIT_TOOL_PROBLEM)
     log.info("tool check passed:\n" + report)
     return {s.name: s.version for s in statuses}
 

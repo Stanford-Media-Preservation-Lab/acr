@@ -181,13 +181,15 @@ class TestPreflightReport:
         assert not preflight.preflight_ok(good, (False, "could not decode"))
         assert not preflight.preflight_ok(good + [preflight.ToolStatus("exiftool", "MISSING")], None)
 
-    def test_require_working_tools_exits_without_examining_files(self, monkeypatch):
+    def test_require_working_tools_exits_without_examining_files(self, monkeypatch, capsys):
         monkeypatch.setattr(preflight, "run_preflight", lambda tools: (
             [preflight.ToolStatus("ffprobe", "BROKEN", detail="tool could not start")], None))
         with pytest.raises(SystemExit) as exc:
             preflight.require_working_tools(["frame_timing"], SimpleNamespace(info=lambda m: None))
-        assert "No files were examined" in str(exc.value)
-        assert "BROKEN" in str(exc.value)
+        assert exc.value.code == preflight.EXIT_TOOL_PROBLEM == 3
+        err = capsys.readouterr().err
+        assert "No files were examined" in err
+        assert "BROKEN" in err
 
     def test_require_working_tools_returns_versions(self, monkeypatch):
         monkeypatch.setattr(preflight, "run_preflight", lambda tools: (
