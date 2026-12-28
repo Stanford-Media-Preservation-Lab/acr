@@ -189,3 +189,35 @@ class TestRunCrosscheck:
         results = run_crosscheck(Path("file.mov"), probe, "", mediainfo, mediatrace)
         assert len(results) > 0
         assert all(r.status in ("PASS", "WARN", "FAIL", "SKIP", "INFO") for r in results)
+
+
+class TestExtensionTable:
+    """ffprobe names a demuxer family, so the extension is often not one of its tokens."""
+
+    def _status(self, name, fmt):
+        return check_extension_format_match(Path(name), fmt)[0].status
+
+    def test_mkv_matches_matroska_webm(self):
+        assert self._status("a.mkv", "matroska,webm") == "PASS"
+        assert self._status("a.MKV", "matroska,webm") == "PASS"
+        assert self._status("a.webm", "matroska,webm") == "PASS"
+        assert self._status("a.mka", "matroska,webm") == "PASS"
+
+    def test_quicktime_family_extensions_match_the_mov_demuxer(self):
+        for ext in ("mov", "mp4", "m4v", "m4a", "3gp"):
+            assert self._status(f"a.{ext}", "mov,mp4,m4a,3gp,3g2,mj2") == "PASS"
+
+    def test_other_common_extensions(self):
+        assert self._status("a.mts", "mpegts") == "PASS"
+        assert self._status("a.mpeg", "mpeg") == "PASS"
+        assert self._status("a.wmv", "asf") == "PASS"
+        assert self._status("a.aif", "aiff") == "PASS"
+
+    def test_real_mismatches_still_warn(self):
+        assert self._status("a.mp4", "matroska,webm") == "WARN"
+        assert self._status("a.mkv", "mov,mp4,m4a,3gp,3g2,mj2") == "WARN"
+        assert self._status("a.avi", "mpegts") == "WARN"
+
+    def test_unknown_extension_falls_back_to_token_match(self):
+        assert self._status("a.xyz", "xyz") == "PASS"
+        assert self._status("a.xyz", "mov,mp4") == "WARN"
