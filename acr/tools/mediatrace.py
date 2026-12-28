@@ -13,6 +13,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from acr.tools.errors import raise_for_tool_failure
+
 TIMEOUT_MEDIATRACE = 300  # trace can be slower than a plain probe on large files
 
 
@@ -52,6 +54,7 @@ def run_mediatrace(path: Path) -> dict:
     """
     cmd = ["mediaconch", "-mt", "-fx", str(path)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_MEDIATRACE)
+    raise_for_tool_failure("mediaconch", r.returncode, r.stderr)
     if r.returncode != 0:
         raise RuntimeError(f"mediaconch -mt exited {r.returncode}: {r.stderr.strip()[:400]}")
     try:

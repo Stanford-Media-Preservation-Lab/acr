@@ -13,7 +13,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from acr import deps
+from acr import deps, preflight
 from acr.batch import run_batch
 from acr.config import (
     DEFAULT_ACCESSIONED_DOC_EXTENSIONS,
@@ -113,6 +113,9 @@ def _summarize(reports, log, csv_path: Path) -> int:
     for status in ("FAIL", "WARN", "PASS", "SKIP", "TOOL_FAILURE"):
         if counts.get(status):
             log.info(f"    {status:<12}: {counts[status]}")
+    if counts.get("TOOL_FAILURE"):
+        log.info("  TOOL_FAILURE files were NOT examined (a tool failed or crashed); "
+                 "fix the problem and rerun, and they will be retried.")
     log.info(f"  CSV summary: {csv_path}")
     log.info("=" * 60)
     return 1 if counts.get("FAIL") or counts.get("TOOL_FAILURE") else 0
@@ -133,7 +136,7 @@ def run_vendor_qc(args: argparse.Namespace) -> int:
     layers = ["crosscheck", "mediaconch_policy", "frame_timing"]
     if args.strict_decode_check:
         layers.append("ffmpeg_null")
-    deps.check_dependencies(layers)
+    batch.tool_versions = preflight.require_working_tools(layers, log)
 
     try:
         files = discover_files(args.input, batch.extensions)
@@ -163,7 +166,7 @@ def run_accessioned_doc(args: argparse.Namespace) -> int:
     layers = ["crosscheck", "frame_timing"]
     if args.strict_decode_check:
         layers.append("ffmpeg_null")
-    deps.check_dependencies(layers)
+    batch.tool_versions = preflight.require_working_tools(layers, log)
 
     try:
         files = discover_files(args.input, batch.extensions)
@@ -190,6 +193,9 @@ Two modes:
   accessioned-doc  Well-formedness only, no spec -- for donor collections and
                    institutional-partner collection addenda (including raw
                    camera cards). Documents the condition of each file.
+
+Also: `acr check-tools` checks that ffmpeg, ffprobe, MediaInfo, MediaConch and
+ExifTool are installed and working, and prints their versions.
 
 See MANUAL.md for the full reference, or `acr <mode> --help` for that
 mode's flags.
@@ -243,6 +249,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     add_accessioned_doc_arguments(accessioned_doc_parser)
     accessioned_doc_parser.set_defaults(func=run_accessioned_doc)
+
+    check_tools_parser = subparsers.add_parser(
+        "check-tools", help="Check that the external tools are installed and working",
+    )
+    check_tools_parser.set_defaults(func=lambda args: preflight.run_check_tools())
 
     # Hidden legacy alias: "donor-triage" was this mode's name up to v0.3.0
     # (when the tool was called sqc). No help= text, so it is not listed.

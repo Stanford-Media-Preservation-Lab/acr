@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from acr.report.schema import CheckResult
+from acr.tools.errors import raise_for_tool_failure
 
 TIMEOUT_NULL_PASS = None  # a full decode of a large uncompressed master can take a while
 
@@ -36,6 +37,7 @@ def run_null_pass(path: Path, strict: bool, extra_input_args: Optional[list[str]
     cmd += ["-i", str(path), "-f", "null", "-"]
 
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_NULL_PASS)
+    raise_for_tool_failure("ffmpeg", r.returncode, r.stderr)
     return r.returncode == 0, r.stderr.strip()
 
 

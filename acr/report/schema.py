@@ -62,6 +62,7 @@ class FileReport:
     frame_stats: Optional[FrameStats] = None
     matched_patterns: list = field(default_factory=list)
     error: Optional[str] = None
+    tool_versions: dict = field(default_factory=dict)  # which tool versions produced this report
 
     def add(self, result: CheckResult) -> None:
         self.checks.append(result)
@@ -92,6 +93,7 @@ class FileReport:
             frame_stats=frame_stats,
             matched_patterns=data.get("matched_patterns", []),
             error=data.get("error"),
+            tool_versions=data.get("tool_versions", {}),
         )
         for c in data.get("checks", []):
             report.checks.append(CheckResult(
@@ -122,4 +124,5 @@ class FileReport:
             "frame_stats": asdict(self.frame_stats) if self.frame_stats else None,
             "matched_patterns": self.matched_patterns,
             "error": self.error,
+            "tool_versions": self.tool_versions,
         }

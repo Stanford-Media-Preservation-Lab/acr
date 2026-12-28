@@ -12,6 +12,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from acr.tools.errors import raise_for_tool_failure
+
 TIMEOUT_EXIFTOOL = 120
 
 
@@ -22,6 +24,7 @@ def run_exiftool(path: Path) -> dict:
     """
     cmd = ["exiftool", "-json", "-a", "-G1", str(path)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_EXIFTOOL)
+    raise_for_tool_failure("exiftool", r.returncode, r.stderr)
     if r.returncode != 0:
         raise RuntimeError(f"exiftool exited {r.returncode}: {r.stderr.strip()[:400]}")
     try:
