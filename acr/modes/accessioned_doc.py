@@ -107,6 +107,7 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
     if config.strict_decode_check:
         try:
             report.add_all(ffmpeg_null.run_essence_checks(path))
+            report.add_all(ffmpeg_null.check_timestamp_order(path, probe, mode="accessioned_doc"))
         except ToolFailure:
             raise
         except Exception as e:

@@ -40,6 +40,26 @@ class LogSummary:
         return self.total > 0
 
 
+_NONMONO_MUXER = re.compile(r"non monotonically increasing dts to muxer in stream (?P<i>\d+)")
+_NONMONO_OUTPUT = re.compile(r"Non-monotonous DTS in output stream (?P<o>\d+):(?P<i>\d+)")
+
+
+def count_nonmonotonic_dts(stderr: str) -> dict:
+    """{stream_index: number of backward-timestamp warnings} from a stream-copy log.
+
+    Understands both wordings ffmpeg uses ("Application provided invalid, non
+    monotonically increasing dts to muxer in stream N" and the older
+    "Non-monotonous DTS in output stream O:N").
+    """
+    counts: dict = {}
+    for line in (stderr or "").splitlines():
+        m = _NONMONO_MUXER.search(line) or _NONMONO_OUTPUT.search(line)
+        if m:
+            i = int(m.group("i"))
+            counts[i] = counts.get(i, 0) + 1
+    return counts
+
+
 def _component_name(raw: str) -> str:
     return _STREAM_SUFFIX.sub("", raw.strip())
 
