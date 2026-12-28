@@ -20,7 +20,7 @@ from acr.analysis.frame_timing import classify_frame_timing
 from acr.analysis.patterns import get_pattern
 from acr.config import AccessionedDocConfig
 from acr.report.schema import CheckResult, FileReport
-from acr.tools.errors import ToolFailure
+from acr.tools.errors import ToolFailure, check_not_performed
 from acr.tools import exiftool, ffmpeg_null, ffprobe, mediainfo, mediatrace
 
 
@@ -70,21 +70,21 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
     except ToolFailure:
         raise
     except Exception as e:
-        report.add(CheckResult("mediainfo", "SKIP", f"mediainfo failed: {e}"))
+        report.add(check_not_performed("mediainfo", "mediainfo", e))
 
     try:
         report.mediatrace_data = mediatrace.run_mediatrace(path)
     except ToolFailure:
         raise
     except Exception as e:
-        report.add(CheckResult("mediatrace", "SKIP", f"mediatrace failed: {e}"))
+        report.add(check_not_performed("mediatrace", "mediatrace", e))
 
     try:
         report.exiftool_data = exiftool.run_exiftool(path)
     except ToolFailure:
         raise
     except Exception as e:
-        report.add(CheckResult("exiftool", "SKIP", f"exiftool failed: {e}"))
+        report.add(check_not_performed("exiftool", "exiftool", e))
 
     report.add_all(run_crosscheck(
         path, report.probe_data, probe_stderr, report.mediainfo_data, report.mediatrace_data,
@@ -99,7 +99,7 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
         except ToolFailure:
             raise
         except Exception as e:
-            report.add(CheckResult("frame_timing", "SKIP", f"frame timing analysis failed: {e}"))
+            report.add(check_not_performed("frame_timing", "frame timing analysis", e))
 
     if config.strict_decode_check:
         try:
@@ -107,6 +107,6 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
         except ToolFailure:
             raise
         except Exception as e:
-            report.add(CheckResult("essence_null_pass", "SKIP", f"null-pass check failed: {e}"))
+            report.add(check_not_performed("essence_null_pass", "null-pass check", e))
 
     return report

@@ -236,3 +236,35 @@ class TestMediaconchIsolatedHome:
         monkeypatch.setattr(mediaconch.subprocess, "run", lambda *a, **k: _completed(-6, "", DYLD))
         with pytest.raises(ToolFailure):
             mediatrace.run_mediatrace(tmp_path / "f.mov")
+
+
+class TestCheckNotPerformed:
+    def test_timeout_is_a_warn_naming_the_tool(self):
+        from acr.tools.errors import check_not_performed
+        c = check_not_performed("mediatrace", "mediatrace", subprocess.TimeoutExpired(cmd="x", timeout=300))
+        assert c.status == "WARN" and c.name == "mediatrace"
+        assert "timed out after 300 s" in c.detail and "NOT performed" in c.detail
+
+    def test_other_tool_error_stays_skip_with_reason(self):
+        from acr.tools.errors import check_not_performed
+        c = check_not_performed("mediatrace", "mediatrace", RuntimeError("mediaconch -mt exited 1: database is locked"))
+        assert c.status == "SKIP" and "database is locked" in c.detail
+
+    def test_timeout_makes_file_warn_not_pass(self, monkeypatch, tmp_path):
+        f = tmp_path / "f.mov"
+        f.write_bytes(b"x")
+        monkeypatch.setattr(accessioned_doc.ffprobe, "probe_file",
+                            lambda p: ({"streams": [], "format": {"format_name": "mov,mp4", "duration": "1"}}, ""))
+
+        def hang(p):
+            raise subprocess.TimeoutExpired(cmd="mediaconch", timeout=300)
+        monkeypatch.setattr(accessioned_doc.mediatrace, "run_mediatrace", hang)
+        monkeypatch.setattr(accessioned_doc.mediainfo, "run_mediainfo", lambda p: {})
+        monkeypatch.setattr(accessioned_doc.exiftool, "run_exiftool", lambda p: {})
+        monkeypatch.setattr(accessioned_doc.ffmpeg_null, "run_essence_checks", lambda p, **k: [])
+        batch = BatchConfig(input_path=tmp_path, extensions=None, report_dir=tmp_path / "r",
+                            csv_path=tmp_path / "s.csv", log_file=tmp_path / "l.log")
+        report = accessioned_doc.process_file(f, AccessionedDocConfig(batch=batch))
+        mt = [c for c in report.checks if c.name == "mediatrace"]
+        assert mt and mt[0].status == "WARN"
+        assert report.overall_status in ("WARN", "FAIL")
