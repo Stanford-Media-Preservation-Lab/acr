@@ -51,7 +51,13 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
-- **File-level status words (branch `file-status-names`).** A check is PASS/WARN/FAIL/SKIP/INFO;
+- **Matroska stream durations (branch `mkv-duration-tags`, 2026-12-28).** ffprobe gives MKV
+  streams no `duration`, only a `DURATION` text tag, so `av_duration_sync` and
+  `frame_count_vs_duration` silently SKIPped on every MKV and R10 read CLEAN with its audio/video
+  comparison never run. `stream_duration()` / `stream_frame_count()` in `analysis/crosscheck.py`
+  fall back to the tags (`DURATION`, `NUMBER_OF_FRAMES`, case-insensitive). Checked against
+  ffmpeg-written MKV; not yet against R10 itself.
+- **File-level status words (merged 2026-12-28).** A check is PASS/WARN/FAIL/SKIP/INFO;
   a file is now accessioned-doc `CLEAN` / `DOCUMENTED` / `FAILED` or vendor-qc `PASS` /
   `WARNING` / `BLOCKING` (`file_status` in the JSON and CSV; `worst_check_status` keeps the old
   value). Michael chose FAILED over UNUSABLE on 2026-12-28 because it classifies and does not

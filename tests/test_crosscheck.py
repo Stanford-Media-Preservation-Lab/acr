@@ -285,3 +285,46 @@ class TestExtensionTable:
     def test_unknown_extension_falls_back_to_token_match(self):
         assert self._status("a.xyz", "xyz") == "PASS"
         assert self._status("a.xyz", "mov,mp4") == "WARN"
+
+
+class TestMatroskaStreamDurations:
+    """MKV streams carry a DURATION tag instead of a duration field (R10)."""
+
+    def _mkv(self, v_tag, a_tag, frames=None, fps="25/1"):
+        v = {"codec_type": "video", "r_frame_rate": fps, "tags": {"DURATION": v_tag}}
+        if frames is not None:
+            v["tags"]["NUMBER_OF_FRAMES"] = str(frames)
+        a = {"codec_type": "audio", "tags": {"DURATION": a_tag}}
+        return {"streams": [v, a]}
+
+    def test_tag_text_is_parsed_to_seconds(self):
+        from acr.analysis.crosscheck import parse_tag_duration
+        assert parse_tag_duration("00:01:02.500000000") == 62.5
+        assert parse_tag_duration("01:00:00.000000000") == 3600.0
+        assert parse_tag_duration("garbage") is None and parse_tag_duration(None) is None
+
+    def test_tag_name_is_case_insensitive(self):
+        from acr.analysis.crosscheck import stream_duration
+        assert stream_duration({"tags": {"duration": "00:00:03.000000000"}}) == 3.0
+
+    def test_real_duration_field_wins_over_the_tag(self):
+        from acr.analysis.crosscheck import stream_duration
+        assert stream_duration({"duration": "5.0", "tags": {"DURATION": "00:00:09.0"}}) == 5.0
+
+    def test_matching_mkv_durations_pass_instead_of_skipping(self):
+        (r,) = check_av_duration_sync(self._mkv("00:00:10.000000000", "00:00:10.020000000"))
+        assert r.status == "PASS"
+
+    def test_mkv_audio_much_shorter_than_video_warns(self):
+        (r,) = check_av_duration_sync(self._mkv("00:00:10.000000000", "00:00:07.000000000"))
+        assert r.status == "WARN" and r.pattern_id == "STREAM_DURATION_MISMATCH"
+
+    def test_still_skips_when_no_duration_anywhere(self):
+        probe = {"streams": [{"codec_type": "video"}, {"codec_type": "audio"}]}
+        assert check_av_duration_sync(probe)[0].status == "SKIP"
+
+    def test_frame_count_uses_the_number_of_frames_tag(self):
+        (r,) = check_frame_count_vs_duration(self._mkv("00:00:10.000000000", "00:00:10.0", frames=250))
+        assert r.status == "PASS"
+        (r,) = check_frame_count_vs_duration(self._mkv("00:00:10.000000000", "00:00:10.0", frames=300))
+        assert r.status == "WARN"

@@ -115,8 +115,8 @@ Decode failures are summarized, not pasted: the `essence_null_pass_*` details gr
 | `extension_format_match` | File extension vs. MediaInfo/ffprobe's *detected* format — extension is never trusted for routing, only compared. ffprobe names a whole demuxer family (`matroska,webm` for `.mkv`/`.webm`/`.mka`, `mov,mp4,m4a,3gp,3g2,mj2` for every QuickTime/MP4 extension), so a table of known extensions (`EXTENSION_FORMATS` in `analysis/crosscheck.py`) says which names count as a match; an extension not in the table matches only if it appears in the detected name. A missing extension is a WARN |
 | `container_codec_validity` | Flags a video stream whose container-level codec tag didn't resolve to a known codec (Frankenstein-file proxy) |
 | `stream_video_count` / `stream_audio_count` | Stream inventory; multiple video streams flagged as `MULTI_VIDEO_STREAM` |
-| `av_duration_sync` | Audio/video stream duration delta vs. threshold |
-| `frame_count_vs_duration` | Video stream's own `nb_frames` vs. `round(duration × fps)` — a difference of one frame either way is INFO (normal rounding at the end of the file); two or more is WARN, and `--full`'s frame-timing classification is what determines if it's benign or a real problem |
+| `av_duration_sync` | Audio/video stream duration delta vs. threshold. Matroska streams have no `duration` field, so the stream's `DURATION` tag (written by the muxer when the file was closed) is used; a Matroska file with neither is a SKIP |
+| `frame_count_vs_duration` | Video stream's own `nb_frames` (or the `NUMBER_OF_FRAMES` tag some Matroska muxers write; ffmpeg-written MKV has neither, so this is a SKIP there and `--full` frame timing covers it) vs. `round(duration × fps)` — a difference of one frame either way is INFO (normal rounding at the end of the file); two or more is WARN, and `--full`'s frame-timing classification is what determines if it's benign or a real problem |
 | `moov_atom` | Cross-checks moov-atom presence against MediaTrace's binary anatomy, for QuickTime/MP4-family containers |
 | `cross_tool_duration` | MediaInfo's reported duration vs. ffprobe's — a mismatch is a truncation/partial-write signal |
 
