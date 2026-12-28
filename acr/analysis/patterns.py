@@ -99,7 +99,15 @@ PATTERN_REGISTRY: list[Pattern] = [
         "STREAM_DURATION_MISMATCH", "WARN", None,
         "Audio and video stream durations differ beyond threshold",
         "Truncation, mux error, or capture issue",
-        "Investigate; trim or pad depending on magnitude",
+        "Investigate; a small difference can be trimmed or padded, but a large one (more than 10% of the longer stream) means one stream is truncated or missing content, so check the source and re-deliver or re-capture if possible",
+        mode_scope="both",
+    ),
+    Pattern(
+        "IMPLAUSIBLE_FRAME_RATE", "WARN", None,
+        "The video stream's average frame rate is not a possible frame rate (over 240 fps)",
+        "A muxer or editing tool wrote wrong timing metadata (R10 declared 30000/1 fps)",
+        "Check what the file really contains; a remux with the correct frame rate can fix "
+        "the metadata, but re-timing should not be done without confirming the true rate",
         mode_scope="both",
     ),
     Pattern(
