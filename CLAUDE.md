@@ -51,6 +51,14 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **File-level status words (branch `file-status-names`).** A check is PASS/WARN/FAIL/SKIP/INFO;
+  a file is now accessioned-doc `CLEAN` / `DOCUMENTED` / `FAILED` or vendor-qc `PASS` /
+  `WARNING` / `BLOCKING` (`file_status` in the JSON and CSV; `worst_check_status` keeps the old
+  value). Michael chose FAILED over UNUSABLE on 2026-12-28 because it classifies and does not
+  sound like an instruction to reject (he is the one who decides what is accessioned). Every
+  FAILED/BLOCKING file carries a `remediation` list. A check that should have run but could not
+  is a WARN, not a SKIP, so such a file cannot be CLEAN; SKIP means "does not apply".
+
 - **v0.4.0: rename sqc → acr (no feature changes).**
   - Package, console script, `bin/` wrapper, default report folder
     (`acr_reports`), log file prefix, temp-dir prefix, report `tool` string and
@@ -92,8 +100,8 @@ real local files (see "Verification done so far" below).
     the specific "tail-only anomaly" behavior came from one vendor's
     isolated 2" Quad/VTR/TBC signal chain, not something every run needs a
     knob for. He was explicit that acr's job is *diagnosis* (is this file
-    valid, what's wrong, does it need a FAILED log + vendor/donor
-    notification), not remediation — the fix scripts
+    valid, what's wrong, does the file need flagging and the vendor or
+    donor told), not remediation — the fix scripts
     (`smpl_transcode_ffv1.py`/`qt_timescale_fix.py`) are a separate concern,
     and the detection/reporting side of that work (which he does want to
     keep) shouldn't have dragged this much CLI surface along with it.

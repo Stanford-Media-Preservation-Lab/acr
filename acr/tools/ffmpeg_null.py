@@ -81,8 +81,8 @@ def check_timestamp_order(
         )]
     if not ok:
         summary = format_summary(summarize_log(stderr))
-        return [CheckResult("packet_timestamp_order", "SKIP",
-                            f"stream copy did not complete, so timestamp order was not checked: {summary}")]
+        return [CheckResult("packet_timestamp_order", "WARN",
+                            f"stream copy did not complete — this check was NOT performed: {summary}")]
     return [CheckResult("packet_timestamp_order", "PASS", "Timestamps never step backward in any stream")]
 
 

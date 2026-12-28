@@ -76,11 +76,13 @@ def check_not_performed(check: str, label: str, exc: BaseException):
 
     A tool *timeout* is a WARN, so the file cannot read as a clean PASS while
     one of its checks never completed (2026-12-27: mediatrace timed out on one
-    file per batch and that file showed PASS). Any other tool error stays a
-    SKIP, with the real reason in the detail. Either way the check is listed.
+    file per batch and that file showed PASS). Any other tool error is a WARN too:
+    the check should have run and did not, so the file cannot be CLEAN. A tool
+    erroring does not prove the file is damaged, so it is not a FAIL; real damage
+    usually fails the probe or decode checks anyway. Either way the check is listed.
     """
     from acr.report.schema import CheckResult  # local import: schema imports nothing from tools
     if isinstance(exc, subprocess.TimeoutExpired):
         return CheckResult(check, "WARN",
                            f"{label} timed out after {exc.timeout:g} s — this check was NOT performed")
-    return CheckResult(check, "SKIP", f"{label} failed: {exc}")
+    return CheckResult(check, "WARN", f"{label} failed: {exc} — this check was NOT performed")

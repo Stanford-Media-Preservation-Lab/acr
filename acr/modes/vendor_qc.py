@@ -148,8 +148,8 @@ def check_audio_policy(probe: dict, audio_policy: dict) -> list[CheckResult]:
 def check_mediaconch_policy(path: Path, profile: PolicyProfile) -> list[CheckResult]:
     if not profile.mediaconch_policy.is_file():
         return [CheckResult(
-            "mediaconch_policy", "SKIP",
-            f"Policy file not found: {profile.mediaconch_policy}",
+            "mediaconch_policy", "WARN",
+            f"Policy file not found: {profile.mediaconch_policy} — this check was NOT performed",
         )]
     _, is_valid = next(mediaconch.validate_files_against_policy([path], profile.mediaconch_policy, batch_size=1))
     if is_valid:

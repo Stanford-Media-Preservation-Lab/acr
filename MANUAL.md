@@ -101,9 +101,9 @@ examined**. The tool versions found are recorded in every report (`tool_versions
 
 Decode failures are summarized, not pasted: the `essence_null_pass_*` details group ffmpeg's messages by component and text (memory addresses removed), count them, and show the most frequent first, for example `500 message(s), 1 distinct: prores: invalid frame header (x500)`. Harmless notes such as "Guessed Channel Layout" are ignored. A 0-byte file fails `file_not_empty`.
 
-**`audio_timestamp_gaps`** (`--full`, both modes): reads each audio stream's packet timestamps (no decoding) and finds places where a packet starts more than 5 ms after the previous one ends. A capture can drop chunks of audio while video keeps running; the file still decodes, and container, codec and MediaConch checks pass, but audio samples are missing from the master, so any derivative that lays samples end to end (a transcode to MP4) loses sync after the first gap. The result names the audio stream, the number of gaps, the total missing time, and up to four bursts with their time ranges; it notes when every gap is a whole number of video frames, which points to the capture side. WARN (`AUDIO_TIMESTAMP_GAPS`) for now; whether it should be BLOCKING in vendor-qc / UNUSABLE in accessioned-doc waits for the status mapping decision. Matroska timestamps are rounded to 1 ms, so the 5 ms tolerance keeps rounding from reading as gaps. Overlaps are counted but not flagged on their own; when overlaps are about as common as gaps (R09's audio: 36,583 gaps and 60,787 overlaps) the timestamps themselves are unreliable, so the check is a `SKIP` that says so and points to `packet_timestamp_order`, instead of claiming missing audio.
+**`audio_timestamp_gaps`** (`--full`, both modes): reads each audio stream's packet timestamps (no decoding) and finds places where a packet starts more than 5 ms after the previous one ends. A capture can drop chunks of audio while video keeps running; the file still decodes, and container, codec and MediaConch checks pass, but audio samples are missing from the master, so any derivative that lays samples end to end (a transcode to MP4) loses sync after the first gap. The result names the audio stream, the number of gaps, the total missing time, and up to four bursts with their time ranges; it notes when every gap is a whole number of video frames, which points to the capture side. WARN (`AUDIO_TIMESTAMP_GAPS`), so an accessioned-doc file with only this finding is DOCUMENTED; raising it to a FAIL (FAILED / BLOCKING) is a per-pattern setting if the lab decides it should be. Matroska timestamps are rounded to 1 ms, so the 5 ms tolerance keeps rounding from reading as gaps. Overlaps are counted but not flagged on their own; when overlaps are about as common as gaps (R09's audio: 36,583 gaps and 60,787 overlaps) the timestamps themselves are unreliable, so the check is a `SKIP` that says so and points to `packet_timestamp_order`, instead of claiming missing audio.
 
-**`packet_timestamp_order`** (with the strict decode check, on by default in accessioned-doc): copies the video and audio streams to the null muxer without decoding, as a remux would, and counts the backward timestamp steps (dts) ffmpeg reports per stream. A file can decode and play while its timestamps step backward (a replayed stretch, or an audio stream re-stamped by the capture tool); decoding never shows it, but remuxing and transcoding do. Backward steps give a WARN (`NON_MONOTONIC_TIMESTAMPS`) that names each stream and its count. If the copy cannot complete for another reason the check is `SKIP` with the reason. It reads the whole file once more, so large files take extra time.
+**`packet_timestamp_order`** (with the strict decode check, on by default in accessioned-doc): copies the video and audio streams to the null muxer without decoding, as a remux would, and counts the backward timestamp steps (dts) ffmpeg reports per stream. A file can decode and play while its timestamps step backward (a replayed stretch, or an audio stream re-stamped by the capture tool); decoding never shows it, but remuxing and transcoding do. Backward steps give a WARN (`NON_MONOTONIC_TIMESTAMPS`) that names each stream and its count. If the copy cannot complete for another reason the check is a `WARN` saying it was not performed, with the reason. It reads the whole file once more, so large files take extra time.
 
 
 ### Shared (both modes) — `analysis/crosscheck.py`
@@ -242,7 +242,9 @@ match one of these; severity is resolved per-mode at report-assembly time.
   "timestamp": "...",
   "file": "...",
   "file_size": 12345,
-  "overall_status": "WARN",
+  "file_status": "WARNING",
+  "worst_check_status": "WARN",
+  "remediation": [],
   "checks": [{"name": "...", "status": "...", "detail": "...", "value": null, "pattern_id": "VFR_TAIL_ARTIFACT"}],
   "frame_stats": {"total_frames": 0, "classification": "SPIN_DOWN", "trim_duration_s": 12.34, "...": "..."},
   "matched_patterns": ["VFR_TAIL_ARTIFACT"],
@@ -256,10 +258,36 @@ to the JSON report (kept in memory for the run that produced them only) —
 this keeps report files small across a large batch; `checks` + `frame_stats`
 capture what's needed for review.
 
-`overall_status` is one of `PASS`, `WARN`, `FAIL`, or `TOOL_FAILURE` (a
-worker crash — subprocess timeout, missing binary, unexpected exception —
-isolated to that one file; never treated as a completed run for resume
-purposes, unlike a genuine `FAIL`).
+**File status.** Each *check* is `PASS`, `WARN`, `FAIL`, `SKIP` or `INFO`. Each *file*
+gets one word for its whole examination, so a check `FAIL` is never confused with a
+file-level result (`file_status`; `worst_check_status` keeps the worst single check):
+
+| Mode | Word | Meaning |
+|---|---|---|
+| accessioned-doc | `CLEAN` | every check that applies to this file ran and found nothing |
+| accessioned-doc | `DOCUMENTED` | no check failed; at least one WARN (including a check that could not run) |
+| accessioned-doc | `FAILED` | at least one check failed |
+| vendor-qc | `PASS` / `WARNING` / `BLOCKING` | the same three levels; BLOCKING means the delivery should not be accepted as is |
+
+`FAILED` is a classification, not a decision: a file with decode errors may still be
+partly playable, or the only copy that exists, and whether to accession it is for
+the person doing the accessioning. Every `FAILED` or `BLOCKING` file carries a
+`remediation` list in its JSON report, one line per failed check (from the pattern
+library when the finding is a known pattern, otherwise a note to decide case by
+case).
+
+A check that *should* have run but could not (a tool errored or timed out) is a
+`WARN` that says "this check was NOT performed", so the file cannot read `CLEAN`.
+It is not a `FAIL`, because a tool erroring does not prove the file is damaged. A
+`SKIP` is for a check that does not apply (no audio stream, not a QuickTime file)
+or cannot be measured (R09's timestamps are too irregular to measure audio gaps);
+it never changes the file status.
+
+`file_status` can also be `TOOL_FAILURE` (a worker crash — subprocess timeout,
+missing binary, unexpected exception — isolated to that one file; never treated as
+a completed run for resume purposes). It is outside both sets of words.
+Reports written before this change used `overall_status` (`PASS`/`WARN`/`FAIL`);
+they are still read for resume.
 
 A tool that cannot run (missing shared library, killed by a signal, exit 126/127)
 is a `TOOL_FAILURE`, not a `FAIL` of the file: it says nothing about the file, so
@@ -268,7 +296,7 @@ crash on a damaged file looks the same as a crash caused by a broken install, ac
 reports both as "could not finish examining this file", and does not call the file
 good or bad.
 
-**CSV summary** — one row per file: `filename, mode, [profile,] overall_status,
+**CSV summary** — one row per file: `filename, mode, [profile,] file_status,
 file_size_bytes, video_codec, width, height, fps_rational, audio_codec,
 audio_sample_rate, frame_analysis_done, anomalous_frame_count,
 anomalous_frame_type, trim_duration_s, matched_patterns, error`.
@@ -332,5 +360,5 @@ anomalous_frame_type, trim_duration_s, matched_patterns, error`.
 | `FATAL ERROR: a required tool is missing or not working` | A tool is missing (`MISSING`) or installed but broken (`BROKEN`, e.g. a Homebrew library upgrade left ffmpeg unable to start — `brew upgrade` / `brew reinstall`). `acr check-tools` shows which. |
 | `FATAL ERROR: required tool(s) not found on PATH` | Install the listed tool(s) — see [INSTALL_MACOS.md](INSTALL_MACOS.md)/[INSTALL_UBUNTU.md](INSTALL_UBUNTU.md) |
 | `Policy profile 'X' not found` | Check `--profiles-dir`, or pass a direct path to a `.toml` file |
-| `mediaconch_policy: SKIP ... Policy file not found` | The profile's `mediaconch_policy` filename doesn't resolve against `--mediaconch-dir` — check the profile's `[profile] mediaconch_policy` value and that the XML exists in `MediaConch/` |
+| `mediaconch_policy: WARN ... Policy file not found` | The profile's `mediaconch_policy` filename doesn't resolve against `--mediaconch-dir` — check the profile's `[profile] mediaconch_policy` value and that the XML exists in `MediaConch/` |
 | A file's frame-timing check is `SKIP` | `--full` wasn't passed, or `ffprobe -show_packets` failed for that file (check the run log) |
