@@ -65,7 +65,7 @@ def summarize_log(stderr: str, top_n: int = 4) -> LogSummary:
             component, message = _component_name(m.group("component")), m.group("message").strip()
             nested = _NESTED.match(message)
             while nested:  # prefer the innermost (decoder) name; drop its address
-                component = _component_name(nested.group("component")).split(":")[-1]
+                component = _component_name(nested.group("component").split(":")[-1])
                 message = nested.group("message").strip()
                 nested = _NESTED.match(message)
             message = _ANY_ADDRESS.sub("", message)
