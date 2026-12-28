@@ -15,6 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
+from acr.analysis.patterns import get_pattern
 from acr.report.schema import CheckResult
 from acr.util import parse_rational, to_float, to_int
 
@@ -22,7 +23,16 @@ BENIGN_STDERR_PATTERNS = [
     "unsupported codec with id 0",  # AJA/QuickTime proprietary metadata track
     "deprecated pixel format",
     "invalid dropping",             # minor edit-list rounding
+    "have zero duration, stream set to be discarded",  # empty data/timecode track (R01); ffprobe drops it
+    "(attachment",                  # "Could not find codec parameters for stream N (Attachment ...)": embedded files, not media
 ]
+
+# ffprobe line for an edit list whose first entry does not start on a key frame (R05).
+EDIT_LIST_KEYFRAME_PHRASE = "missing key frame while searching for timestamp"
+
+# One-frame difference between nb_frames and duration x fps is normal rounding at the
+# end of a file; more than this is a finding.
+FRAME_COUNT_TOLERANCE = 1
 
 MOOV_REQUIRED_FORMATS = ("mov", "mp4", "m4a", "3gp", "3g2", "mj2")
 
@@ -34,15 +44,26 @@ def check_probe_integrity(probe_stderr: str) -> list[CheckResult]:
         return [CheckResult("probe_integrity", "PASS", "ffprobe reported no errors or warnings")]
 
     lines = [ln for ln in probe_stderr.splitlines() if ln.strip()]
-    benign_lines, problem_lines = [], []
+    benign_lines, edit_list_lines, problem_lines = [], [], []
     for ln in lines:
         ln_lower = ln.lower()
         if any(pat in ln_lower for pat in BENIGN_STDERR_PATTERNS):
             benign_lines.append(ln)
+        elif EDIT_LIST_KEYFRAME_PHRASE in ln_lower:
+            edit_list_lines.append(ln)
         else:
             problem_lines.append(ln)
 
     results = []
+    if edit_list_lines:
+        pattern = get_pattern("EDIT_LIST_MISSING_KEYFRAME")
+        results.append(CheckResult(
+            "edit_list", pattern.default_severity,
+            f"{len(edit_list_lines)} edit-list notice(s): the edit list starts where there is no key "
+            f"frame, so some players start late or show a gray or frozen first frame — "
+            f"{edit_list_lines[0][:150]}",
+            pattern_id=pattern.pattern_id,
+        ))
     if benign_lines:
         results.append(CheckResult(
             "probe_integrity_notice", "INFO",
@@ -224,7 +245,13 @@ def check_frame_count_vs_duration(probe: dict) -> list[CheckResult]:
     if delta == 0:
         return [CheckResult("frame_count_vs_duration", "PASS", f"Frame count matches duration-derived expected: {v_actual}")]
 
-    note = "consistent with small tail artifact" if abs(delta) <= 5 else (
+    if abs(delta) <= FRAME_COUNT_TOLERANCE:
+        return [CheckResult(
+            "frame_count_vs_duration", "INFO",
+            f"Frame count differs from duration-derived expected by {delta:+d}: actual={v_actual}, "
+            f"expected={v_expected} — normal rounding at the end of the file",
+        )]
+    note = "small tail artifact is possible" if abs(delta) <= 5 else (
         "large delta — see frame_timing classification for determination"
     )
     return [CheckResult(

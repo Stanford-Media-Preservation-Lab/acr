@@ -50,6 +50,16 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "EDIT_LIST_MISSING_KEYFRAME", "WARN", None,
+        "QuickTime/MP4 edit list begins at a point with no key frame",
+        "Edit (trim) list written by an editor or transcoder that cut inside a GOP; "
+        "the container asks players to start at a frame they cannot decode on its own",
+        "Players differ in how they handle it (late start, gray or frozen first frame); "
+        "check the first seconds of playback in the tools that will be used; re-export or "
+        "remux with the edit applied if it matters",
+        mode_scope="both",
+    ),
+    Pattern(
         "VFR_GENUINE_DROPS", "FAIL", "WARN",
         "Anomalous frame durations distributed throughout the file, not tail-only",
         "Dropped frames during tape capture",

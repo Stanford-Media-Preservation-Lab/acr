@@ -189,3 +189,60 @@ class TestRunCrosscheck:
         results = run_crosscheck(Path("file.mov"), probe, "", mediainfo, mediatrace)
         assert len(results) > 0
         assert all(r.status in ("PASS", "WARN", "FAIL", "SKIP", "INFO") for r in results)
+
+
+class TestBenignProbeNotices:
+    """R01/R05 lines that should not read as unexplained warnings."""
+
+    ZERO_DURATION = ("[mov,mp4,m4a,3gp,3g2,mj2 @ 0x7c40000000] All samples in data stream index:id [2:3] "
+                     "have zero duration, stream set to be discarded by default. Override using "
+                     "AVStream->discard or -discard for ffmpeg command.")
+    ATTACHMENT = "[matroska,webm @ 0x1] Could not find codec parameters for stream 3 (Attachment: none): unknown codec"
+    EDIT_LIST = "[mov,mp4,m4a,3gp,3g2,mj2 @ 0x75ec404000] st: 0 edit list: 1 Missing key frame while searching for timestamp: 0"
+
+    def _by_name(self, text):
+        return {r.name: r for r in check_probe_integrity(text)}
+
+    def test_zero_duration_data_stream_is_info_not_warn(self):
+        r = self._by_name(self.ZERO_DURATION)
+        assert r["probe_integrity_notice"].status == "INFO"
+        assert r["probe_integrity"].status == "PASS"
+
+    def test_attachment_codec_line_is_benign(self):
+        r = self._by_name(self.ATTACHMENT)
+        assert r["probe_integrity"].status == "PASS"
+
+    def test_codec_parameters_line_for_a_real_stream_is_still_a_warning(self):
+        text = "[mov @ 0x1] Could not find codec parameters for stream 1 (Video: h264): unspecified size"
+        assert self._by_name(text)["probe_integrity"].status == "WARN"
+
+    def test_edit_list_missing_keyframe_gets_its_own_result_and_pattern(self):
+        r = self._by_name(self.EDIT_LIST + "\n" + self.EDIT_LIST.replace("st: 0", "st: 1"))
+        assert r["edit_list"].status == "WARN"
+        assert r["edit_list"].pattern_id == "EDIT_LIST_MISSING_KEYFRAME"
+        assert "2 edit-list notice(s)" in r["edit_list"].detail
+        assert r["probe_integrity"].status == "PASS"
+
+    def test_unknown_line_next_to_known_ones_still_warns(self):
+        r = self._by_name(self.ZERO_DURATION + "\n[mov @ 0x1] something unexpected")
+        assert r["probe_integrity"].status == "WARN"
+        assert "1 unclassified" in r["probe_integrity"].detail
+
+
+class TestFrameCountTolerance:
+    def _probe(self, nb):
+        return {"streams": [{"codec_type": "video", "nb_frames": str(nb),
+                             "duration": "10.0", "r_frame_rate": "30/1"}]}
+
+    def test_one_frame_either_way_is_info(self):
+        for nb in (299, 301):
+            (r,) = check_frame_count_vs_duration(self._probe(nb))
+            assert r.status == "INFO" and "normal rounding" in r.detail
+
+    def test_two_frames_is_still_a_warn(self):
+        (r,) = check_frame_count_vs_duration(self._probe(302))
+        assert r.status == "WARN" and "delta=+2" in r.detail
+
+    def test_large_delta_points_to_frame_timing(self):
+        (r,) = check_frame_count_vs_duration(self._probe(330))
+        assert r.status == "WARN" and "frame_timing" in r.detail
