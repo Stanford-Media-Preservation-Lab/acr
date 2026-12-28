@@ -16,6 +16,9 @@ from dataclasses import dataclass, field
 
 # "[h264 @ 0x7b3cc99500] reference count 1 overflow"  /  "[aist#0:1/pcm_s16le @ 0x...] Guessed ..."
 _LINE = re.compile(r"^\[(?P<component>[^\]@]+?)\s*@\s*0x[0-9a-fA-F]+\]\s*(?P<message>.*)$")
+# A second bracketed prefix inside the message: "[vist#0:0/prores @ 0x1] [dec:prores @ 0x2] Error ..."
+_NESTED = re.compile(r"^\[(?P<component>[^\]@]+?)\s*@\s*0x[0-9a-fA-F]+\]\s*(?P<message>.*)$")
+_ANY_ADDRESS = re.compile(r"\s*@\s*0x[0-9a-fA-F]+")
 _REPEATED = re.compile(r"^\s*Last message repeated (?P<n>\d+) times?\s*$")
 _STREAM_SUFFIX = re.compile(r"[#:/].*$")  # "aist#0:1/pcm_s16le" -> "aist"
 
@@ -60,6 +63,12 @@ def summarize_log(stderr: str, top_n: int = 4) -> LogSummary:
         m = _LINE.match(line)
         if m:
             component, message = _component_name(m.group("component")), m.group("message").strip()
+            nested = _NESTED.match(message)
+            while nested:  # prefer the innermost (decoder) name; drop its address
+                component = _component_name(nested.group("component")).split(":")[-1]
+                message = nested.group("message").strip()
+                nested = _NESTED.match(message)
+            message = _ANY_ADDRESS.sub("", message)
         else:
             component, message = "", line.strip()
         if any(p in message.lower() for p in BENIGN_MESSAGE_PHRASES):
@@ -74,7 +83,7 @@ def summarize_log(stderr: str, top_n: int = 4) -> LogSummary:
                       top=ordered[:top_n])
 
 
-def format_summary(s: LogSummary, max_len: int = 400) -> str:
+def format_summary(s: LogSummary, max_len: int = 500) -> str:
     """One readable line: '12,345 messages (3 distinct): prores: invalid frame header (x12,000); ...'"""
     if not s.has_problems:
         return "no decoder messages"

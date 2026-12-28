@@ -58,3 +58,20 @@ class TestSummarize:
     def test_long_output_is_truncated(self):
         text = "".join(f"[x @ 0x1] {'long ' * 30} {i}\n" for i in range(10))
         assert len(format_summary(summarize_log(text, top_n=10), max_len=200)) <= 200
+
+
+class TestNestedPrefixes:
+    LOG = (
+        "[vist#0:0/prores @ 0x7591064500] [dec:prores @ 0x7591064501] Error submitting packet to decoder: Invalid data found\n"
+        "[vist#0:0/prores @ 0x7591064500] [dec:prores @ 0x7591064999] Error submitting packet to decoder: Invalid data found\n"
+        "[prores @ 0x1] invalid frame header\n"
+        "[vist#0:0/prores @ 0x7591064500] [dec:prores @ 0x7591064500] Task finished with error code: -1094995529 (Invalid data found when processing input)\n"
+    )
+
+    def test_inner_addresses_do_not_split_identical_messages(self):
+        s = summarize_log(self.LOG)
+        assert s.distinct == 3
+        assert dict(s.top)["prores: Error submitting packet to decoder: Invalid data found"] == 2
+
+    def test_no_hex_addresses_remain_in_summary(self):
+        assert "0x" not in format_summary(summarize_log(self.LOG))
