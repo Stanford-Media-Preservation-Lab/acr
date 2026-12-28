@@ -262,6 +262,7 @@ class TestCheckNotPerformed:
         monkeypatch.setattr(accessioned_doc.mediainfo, "run_mediainfo", lambda p: {})
         monkeypatch.setattr(accessioned_doc.exiftool, "run_exiftool", lambda p: {})
         monkeypatch.setattr(accessioned_doc.ffmpeg_null, "run_essence_checks", lambda p, **k: [])
+        monkeypatch.setattr(accessioned_doc.ffmpeg_null, "check_timestamp_order", lambda *a, **k: [])
         batch = BatchConfig(input_path=tmp_path, extensions=None, report_dir=tmp_path / "r",
                             csv_path=tmp_path / "s.csv", log_file=tmp_path / "l.log")
         report = accessioned_doc.process_file(f, AccessionedDocConfig(batch=batch))

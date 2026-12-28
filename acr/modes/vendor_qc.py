@@ -300,6 +300,8 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
     if config.strict_decode_check:
         try:
             report.add_all(ffmpeg_null.run_essence_checks(path, extra_input_args=_capture_quirk_input_args(profile)))
+            report.add_all(ffmpeg_null.check_timestamp_order(
+                path, probe, extra_input_args=_capture_quirk_input_args(profile), mode="vendor_qc"))
         except ToolFailure:
             raise
         except Exception as e:

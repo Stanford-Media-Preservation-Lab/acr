@@ -101,6 +101,8 @@ examined**. The tool versions found are recorded in every report (`tool_versions
 
 Decode failures are summarized, not pasted: the `essence_null_pass_*` details group ffmpeg's messages by component and text (memory addresses removed), count them, and show the most frequent first, for example `500 message(s), 1 distinct: prores: invalid frame header (x500)`. Harmless notes such as "Guessed Channel Layout" are ignored. A 0-byte file fails `file_not_empty`.
 
+**`packet_timestamp_order`** (with the strict decode check, on by default in accessioned-doc): copies the video and audio streams to the null muxer without decoding, as a remux would, and counts the backward timestamp steps (dts) ffmpeg reports per stream. A file can decode and play while its timestamps step backward (a replayed stretch, or an audio stream re-stamped by the capture tool); decoding never shows it, but remuxing and transcoding do. Backward steps give a WARN (`NON_MONOTONIC_TIMESTAMPS`) that names each stream and its count. If the copy cannot complete for another reason the check is `SKIP` with the reason. It reads the whole file once more, so large files take extra time.
+
 
 ### Shared (both modes) — `analysis/crosscheck.py`
 

@@ -17,7 +17,8 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
-from acr.analysis.ffmpeg_log import format_summary, summarize_log
+from acr.analysis.ffmpeg_log import count_nonmonotonic_dts, format_summary, summarize_log
+from acr.analysis.patterns import get_pattern
 from acr.report.schema import CheckResult
 from acr.tools.errors import raise_for_tool_failure
 
@@ -40,6 +41,49 @@ def run_null_pass(path: Path, strict: bool, extra_input_args: Optional[list[str]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_NULL_PASS)
     raise_for_tool_failure("ffmpeg", r.returncode, r.stderr)
     return r.returncode == 0, r.stderr.strip()
+
+
+def run_copy_pass(path: Path, extra_input_args: Optional[list[str]] = None) -> tuple[bool, str]:
+    """Stream-copy video and audio to the null muxer (no decode) and return
+    (exit_ok, stderr). This is what a remux does, so it reports timestamp
+    problems that a decode pass never sees."""
+    cmd = ["ffmpeg", "-y", "-v", "warning"]
+    if extra_input_args:
+        cmd += extra_input_args
+    cmd += ["-i", str(path), "-map", "0:v?", "-map", "0:a?", "-c", "copy", "-f", "null", "-"]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_NULL_PASS)
+    raise_for_tool_failure("ffmpeg", r.returncode, r.stderr)
+    return r.returncode == 0, r.stderr.strip()
+
+
+def _stream_label(probe: Optional[dict], index: int) -> str:
+    for s in (probe or {}).get("streams", []):
+        if s.get("index") == index:
+            return f"stream {index} ({s.get('codec_name', '?')} {s.get('codec_type', '?')})"
+    return f"stream {index}"
+
+
+def check_timestamp_order(
+    path: Path, probe: Optional[dict] = None, extra_input_args: Optional[list[str]] = None,
+    mode: str = "accessioned_doc",
+) -> list[CheckResult]:
+    """packet_timestamp_order: do any stream's packet timestamps step backward?"""
+    ok, stderr = run_copy_pass(path, extra_input_args)
+    counts = count_nonmonotonic_dts(stderr)
+    if counts:
+        pattern = get_pattern("NON_MONOTONIC_TIMESTAMPS")
+        parts = [f"{_stream_label(probe, i)}: {n:,}" for i, n in sorted(counts.items())]
+        return [CheckResult(
+            "packet_timestamp_order", pattern.severity_for_mode(mode),
+            f"Backward timestamp steps when streams are copied — {'; '.join(parts)} "
+            f"(decoding and playback may still work)",
+            pattern_id=pattern.pattern_id,
+        )]
+    if not ok:
+        summary = format_summary(summarize_log(stderr))
+        return [CheckResult("packet_timestamp_order", "SKIP",
+                            f"stream copy did not complete, so timestamp order was not checked: {summary}")]
+    return [CheckResult("packet_timestamp_order", "PASS", "Timestamps never step backward in any stream")]
 
 
 def run_essence_checks(path: Path, extra_input_args: Optional[list[str]] = None) -> list[CheckResult]:

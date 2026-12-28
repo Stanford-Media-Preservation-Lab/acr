@@ -99,6 +99,17 @@ PATTERN_REGISTRY: list[Pattern] = [
         "Examine each stream; remux keeping only the valid one",
         mode_scope="both",
     ),
+    Pattern(
+        "NON_MONOTONIC_TIMESTAMPS", "WARN", None,
+        "Packet timestamps (dts) in a stream step backward, though the file may decode and play",
+        "Capture or editing tool wrote overlapping or repeated timestamps (replayed or "
+        "re-stamped stretches); players often hide it, but remuxing or transcoding "
+        "reports it and can drop or reorder packets",
+        "Know before remuxing: expect ffmpeg \"non monotonically increasing dts\" warnings; "
+        "check the affected stream's audio/video sync in the result; consider re-timestamping "
+        "(-fflags +genpts) in a copy, never in place",
+        mode_scope="both",
+    ),
 ]
 
 _BY_ID = {p.pattern_id: p for p in PATTERN_REGISTRY}
