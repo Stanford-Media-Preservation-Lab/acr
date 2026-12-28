@@ -22,6 +22,7 @@ from acr.analysis.patterns import get_pattern
 from acr.config import VendorQCConfig
 from acr.policy import PolicyProfile, load_profile
 from acr.report.schema import CheckResult, FileReport
+from acr.tools.errors import ToolFailure
 from acr.tools import exiftool, ffmpeg_null, ffprobe, mediaconch, mediainfo, mediatrace
 from acr.util import parse_rational, to_int
 
@@ -230,9 +231,12 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
 
     report = FileReport(path=path, mode="vendor_qc", profile_name=profile.name)
     report.file_size = path.stat().st_size
+    report.tool_versions = dict(config.batch.tool_versions)
 
     try:
         probe, probe_stderr = ffprobe.probe_file(path)
+    except ToolFailure:
+        raise
     except Exception as e:
         report.error = str(e)
         report.add(CheckResult("ffprobe_probe", "FAIL", f"ffprobe failed: {e}"))
@@ -241,16 +245,22 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
 
     try:
         report.mediainfo_data = mediainfo.run_mediainfo(path)
+    except ToolFailure:
+        raise
     except Exception as e:
         report.add(CheckResult("mediainfo", "SKIP", f"mediainfo failed: {e}"))
 
     try:
         report.mediatrace_data = mediatrace.run_mediatrace(path)
+    except ToolFailure:
+        raise
     except Exception as e:
         report.add(CheckResult("mediatrace", "SKIP", f"mediatrace failed: {e}"))
 
     try:
         report.exiftool_data = exiftool.run_exiftool(path)
+    except ToolFailure:
+        raise
     except Exception as e:
         report.add(CheckResult("exiftool", "SKIP", f"exiftool failed: {e}"))
 
@@ -264,6 +274,8 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
 
     try:
         report.add_all(check_mediaconch_policy(path, profile))
+    except ToolFailure:
+        raise
     except Exception as e:
         report.add(CheckResult("mediaconch_policy", "SKIP", f"mediaconch check failed: {e}"))
 
@@ -277,12 +289,16 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
             })
             report.frame_stats = stats
             report.add_all(_interpret_frame_stats(stats, thresholds))
+        except ToolFailure:
+            raise
         except Exception as e:
             report.add(CheckResult("frame_timing", "SKIP", f"frame timing analysis failed: {e}"))
 
     if config.strict_decode_check:
         try:
             report.add_all(ffmpeg_null.run_essence_checks(path, extra_input_args=_capture_quirk_input_args(profile)))
+        except ToolFailure:
+            raise
         except Exception as e:
             report.add(CheckResult("essence_null_pass", "SKIP", f"null-pass check failed: {e}"))
 

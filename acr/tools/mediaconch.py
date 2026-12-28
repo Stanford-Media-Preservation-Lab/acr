@@ -17,6 +17,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from acr.tools.errors import raise_for_tool_failure
+
 DEFAULT_MEDIACONCH_BATCH_SIZE = 2000
 
 
@@ -40,7 +42,9 @@ def run_mediaconch(
     args.extend(str(f) for f in files)
     with tempfile.TemporaryDirectory(prefix="acr-mediaconch-home-") as home_dir:
         env = {**os.environ, "HOME": home_dir}
-        return subprocess.run(args, capture_output=True, text=True, env=env)
+        result = subprocess.run(args, capture_output=True, text=True, env=env)
+    raise_for_tool_failure("mediaconch", result.returncode, result.stderr)
+    return result
 
 
 def validate_files_against_policy(

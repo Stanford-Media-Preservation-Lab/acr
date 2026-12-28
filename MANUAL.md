@@ -80,6 +80,21 @@ acr accessioned-doc [options] INPUT
 
 Default `--extensions`: `.mov .mp4 .mkv .mxf .avi .wav .dv .m4v` (donor material is heterogeneous; vendor-qc's default comes from the profile instead).
 
+### `acr check-tools`
+
+```
+acr check-tools
+```
+
+Checks that ffmpeg, ffprobe, MediaInfo, MediaConch and ExifTool are installed and
+actually start, prints each version, and runs a small ffmpeg/ffprobe self-test
+(encode, probe and decode a 0.2 s test clip). Exit code 0 if everything works, 3 if
+not. Run it on each workstation before a batch, and after any `brew upgrade` or `apt upgrade`.
+
+Both modes run the same check automatically before examining any file. If a tool
+they need is missing or broken, the run stops with exit code 3 and **no file is
+examined**. The tool versions found are recorded in every report (`tool_versions`).
+
 ## Check catalog
 
 ### Shared (both modes) — `analysis/crosscheck.py`
@@ -221,7 +236,8 @@ match one of these; severity is resolved per-mode at report-assembly time.
   "checks": [{"name": "...", "status": "...", "detail": "...", "value": null, "pattern_id": "VFR_TAIL_ARTIFACT"}],
   "frame_stats": {"total_frames": 0, "classification": "SPIN_DOWN", "trim_duration_s": 12.34, "...": "..."},
   "matched_patterns": ["VFR_TAIL_ARTIFACT"],
-  "error": null
+  "error": null,
+  "tool_versions": {"ffprobe": "7.1.6", "ffmpeg": "7.1.6", "mediainfo": "25.04", "mediaconch": "25.04", "exiftool": "13.10"}
 }
 ```
 
@@ -234,6 +250,13 @@ capture what's needed for review.
 worker crash — subprocess timeout, missing binary, unexpected exception —
 isolated to that one file; never treated as a completed run for resume
 purposes, unlike a genuine `FAIL`).
+
+A tool that cannot run (missing shared library, killed by a signal, exit 126/127)
+is a `TOOL_FAILURE`, not a `FAIL` of the file: it says nothing about the file, so
+the file is not examined and is retried on the next run. Because a decoder
+crash on a damaged file looks the same as a crash caused by a broken install, acr
+reports both as "could not finish examining this file", and does not call the file
+good or bad.
 
 **CSV summary** — one row per file: `filename, mode, [profile,] overall_status,
 file_size_bytes, video_codec, width, height, fps_rational, audio_codec,
@@ -296,6 +319,7 @@ anomalous_frame_type, trim_duration_s, matched_patterns, error`.
 
 | Symptom | Likely cause |
 |---|---|
+| `FATAL ERROR: a required tool is missing or not working` | A tool is missing (`MISSING`) or installed but broken (`BROKEN`, e.g. a Homebrew library upgrade left ffmpeg unable to start — `brew upgrade` / `brew reinstall`). `acr check-tools` shows which. |
 | `FATAL ERROR: required tool(s) not found on PATH` | Install the listed tool(s) — see [INSTALL_MACOS.md](INSTALL_MACOS.md)/[INSTALL_UBUNTU.md](INSTALL_UBUNTU.md) |
 | `Policy profile 'X' not found` | Check `--profiles-dir`, or pass a direct path to a `.toml` file |
 | `mediaconch_policy: SKIP ... Policy file not found` | The profile's `mediaconch_policy` filename doesn't resolve against `--mediaconch-dir` — check the profile's `[profile] mediaconch_policy` value and that the XML exists in `MediaConch/` |

@@ -20,6 +20,7 @@ from acr.analysis.frame_timing import classify_frame_timing
 from acr.analysis.patterns import get_pattern
 from acr.config import AccessionedDocConfig
 from acr.report.schema import CheckResult, FileReport
+from acr.tools.errors import ToolFailure
 from acr.tools import exiftool, ffmpeg_null, ffprobe, mediainfo, mediatrace
 
 
@@ -52,9 +53,12 @@ def _interpret_frame_stats(stats) -> list[CheckResult]:
 def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
     report = FileReport(path=path, mode="accessioned_doc")
     report.file_size = path.stat().st_size
+    report.tool_versions = dict(config.batch.tool_versions)
 
     try:
         probe, probe_stderr = ffprobe.probe_file(path)
+    except ToolFailure:
+        raise
     except Exception as e:
         report.error = str(e)
         report.add(CheckResult("ffprobe_probe", "FAIL", f"ffprobe failed: {e}"))
@@ -63,16 +67,22 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
 
     try:
         report.mediainfo_data = mediainfo.run_mediainfo(path)
+    except ToolFailure:
+        raise
     except Exception as e:
         report.add(CheckResult("mediainfo", "SKIP", f"mediainfo failed: {e}"))
 
     try:
         report.mediatrace_data = mediatrace.run_mediatrace(path)
+    except ToolFailure:
+        raise
     except Exception as e:
         report.add(CheckResult("mediatrace", "SKIP", f"mediatrace failed: {e}"))
 
     try:
         report.exiftool_data = exiftool.run_exiftool(path)
+    except ToolFailure:
+        raise
     except Exception as e:
         report.add(CheckResult("exiftool", "SKIP", f"exiftool failed: {e}"))
 
@@ -86,12 +96,16 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
             stats = classify_frame_timing(durations)
             report.frame_stats = stats
             report.add_all(_interpret_frame_stats(stats))
+        except ToolFailure:
+            raise
         except Exception as e:
             report.add(CheckResult("frame_timing", "SKIP", f"frame timing analysis failed: {e}"))
 
     if config.strict_decode_check:
         try:
             report.add_all(ffmpeg_null.run_essence_checks(path))
+        except ToolFailure:
+            raise
         except Exception as e:
             report.add(CheckResult("essence_null_pass", "SKIP", f"null-pass check failed: {e}"))
 

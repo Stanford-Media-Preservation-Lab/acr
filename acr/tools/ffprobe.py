@@ -13,6 +13,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from acr.tools.errors import raise_for_tool_failure
+
 TIMEOUT_PROBE = 120  # seconds
 TIMEOUT_PACKETS = None  # no limit; large files still need time for a full packet read
 
@@ -30,6 +32,7 @@ def probe_file(path: Path) -> tuple[dict, str]:
         str(path),
     ]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_PROBE)
+    raise_for_tool_failure("ffprobe", r.returncode, r.stderr)
     if r.returncode != 0:
         raise RuntimeError(f"ffprobe exited {r.returncode}: {r.stderr.strip()[:400]}")
     try:
@@ -53,6 +56,7 @@ def get_packet_durations(path: Path) -> list[float]:
         str(path),
     ]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_PACKETS)
+    raise_for_tool_failure("ffprobe", r.returncode, r.stderr)
     if r.returncode != 0:
         raise RuntimeError(f"ffprobe -show_packets returned {r.returncode}: {r.stderr.strip()[:400]}")
     try:

@@ -23,6 +23,7 @@ class BatchConfig:
     workers: Optional[int] = None  # None -> len(files); never a hardcoded CPU-derived guess
     resume: bool = True
     full: bool = False  # frame-level packet timing analysis
+    tool_versions: dict = field(default_factory=dict)  # filled in by the pre-flight check
 
 
 @dataclass

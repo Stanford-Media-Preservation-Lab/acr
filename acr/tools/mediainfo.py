@@ -6,6 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from acr.tools.errors import raise_for_tool_failure
+
 TIMEOUT_MEDIAINFO = 120
 
 
@@ -16,6 +18,7 @@ def run_mediainfo(path: Path) -> dict:
     """
     cmd = ["mediainfo", "--Output=JSON", "--Full", str(path)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_MEDIAINFO)
+    raise_for_tool_failure("mediainfo", r.returncode, r.stderr)
     if r.returncode != 0:
         raise RuntimeError(f"mediainfo exited {r.returncode}: {r.stderr.strip()[:400]}")
     try:
