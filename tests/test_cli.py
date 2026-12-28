@@ -9,7 +9,6 @@ the subprocess-launching orchestration paths.
 from pathlib import Path
 
 from acr.cli import ACCESSIONED_DOC_EPILOG, VENDOR_QC_EPILOG, build_arg_parser
-from acr.config import DEFAULT_ACCESSIONED_DOC_EXTENSIONS
 
 
 class TestTopLevelParser:
@@ -81,7 +80,7 @@ class TestAccessionedDocArgParsing:
         parser = build_arg_parser()
         args = parser.parse_args(["accessioned-doc", "input_dir"])
         assert args.command == "accessioned-doc"
-        assert args.extensions == list(DEFAULT_ACCESSIONED_DOC_EXTENSIONS)
+        assert args.extensions is None  # None = examine every file
         assert args.strict_decode_check is True  # on by default, unlike vendor-qc
         assert args.resume is True
         assert args.full is False

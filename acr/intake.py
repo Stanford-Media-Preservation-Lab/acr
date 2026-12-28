@@ -6,20 +6,97 @@ happens downstream in analysis/crosscheck.py from MediaInfo's/ffprobe's own
 detected format_name, so a mislabeled file still gets analyzed correctly and
 an extension/format mismatch becomes a normal EXTENSION_FORMAT_MISMATCH finding
 rather than a file that's silently skipped or misrouted.
+
+Nothing is passed over silently: every file in a scanned directory that is not
+examined is returned with the reason, and the CLI writes them to
+`not_examined.csv` in the report folder. With `extensions=None` (the
+accessioned-doc default) every file is picked up, so a file with no extension,
+or an unexpected one, is probed like any other; only operating-system junk is
+set aside (and still listed).
 """
 
 from __future__ import annotations
 
+import csv
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Optional
+
+REASON_EXTENSION = "extension not in the scan list"
+REASON_JUNK = "operating-system or hidden metadata file"
+
+JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini", ".localized", ".apdisk", ".volumeicon.icns"}
+JUNK_DIR_NAMES = {".spotlight-v100", ".trashes", ".fseventsd", ".temporaryitems", "$recycle.bin",
+                  "system volume information", ".documentrevisions-v100"}
 
 
-def discover_files(input_path: Path, extensions: list[str]) -> list[Path]:
-    exts = {(e if e.startswith(".") else f".{e}").lower() for e in extensions}
+@dataclass
+class Discovery:
+    files: list[Path] = field(default_factory=list)
+    not_examined: list[tuple[Path, str]] = field(default_factory=list)
+
+
+def is_junk(path: Path, root: Path) -> bool:
+    """macOS/Windows housekeeping files: .DS_Store, AppleDouble ._ files, Thumbs.db, etc."""
+    name = path.name.lower()
+    if name in JUNK_NAMES or name.startswith("._"):
+        return True
+    try:
+        parts = path.relative_to(root).parts[:-1]
+    except ValueError:
+        parts = path.parts[:-1]
+    return any(p.lower() in JUNK_DIR_NAMES for p in parts)
+
+
+def discover(
+    input_path: Path,
+    extensions: Optional[list[str]],
+    exclude_dir: Optional[Path] = None,
+) -> Discovery:
+    """Find files to examine under input_path and list everything passed over.
+
+    extensions=None picks up every non-junk file. exclude_dir (the report
+    folder) is skipped entirely so acr never examines its own output.
+    """
+    exts = None if not extensions else {(e if e.startswith(".") else f".{e}").lower() for e in extensions}
+    result = Discovery()
 
     if input_path.is_file():
-        return [input_path]
-    if input_path.is_dir():
-        return sorted(
-            p for p in input_path.rglob("*") if p.is_file() and p.suffix.lower() in exts
-        )
-    raise ValueError(f"{input_path!r} is not a file or directory")
+        result.files = [input_path]
+        return result
+    if not input_path.is_dir():
+        raise ValueError(f"{input_path!r} is not a file or directory")
+
+    excluded = exclude_dir.resolve() if exclude_dir else None
+    for p in sorted(input_path.rglob("*")):
+        if not p.is_file():
+            continue
+        if excluded is not None:
+            rp = p.resolve()
+            if rp == excluded or excluded in rp.parents:
+                continue
+        if is_junk(p, input_path):
+            result.not_examined.append((p, REASON_JUNK))
+        elif exts is not None and p.suffix.lower() not in exts:
+            result.not_examined.append((p, REASON_EXTENSION))
+        else:
+            result.files.append(p)
+    return result
+
+
+def discover_files(input_path: Path, extensions: Optional[list[str]]) -> list[Path]:
+    """Files to examine (see discover() for the files that are passed over)."""
+    return discover(input_path, extensions).files
+
+
+def write_not_examined(not_examined: list[tuple[Path, str]], csv_path: Path) -> None:
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with csv_path.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["file", "reason", "file_size_bytes"])
+        for p, reason in not_examined:
+            try:
+                size = p.stat().st_size
+            except OSError:
+                size = ""
+            w.writerow([str(p), reason, size])

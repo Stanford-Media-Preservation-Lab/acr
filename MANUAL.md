@@ -78,7 +78,9 @@ acr accessioned-doc [options] INPUT
 |---|---|---|
 | `--strict-decode-check` / `--no-strict-decode-check` | **on** | ffmpeg null-pass essence decode check. On by default here — it's this mode's main defense against essence-level corruption when there's no policy to check metadata against. |
 
-Default `--extensions`: `.mov .mp4 .mkv .mxf .avi .wav .dv .m4v` (donor material is heterogeneous; vendor-qc's default comes from the profile instead).
+By default **every file** under the input folder is examined, whatever its extension (donor material is heterogeneous, and a file with no extension or an unexpected one must not be missed). Only operating-system housekeeping files (`.DS_Store`, `._*` AppleDouble files, `Thumbs.db`, `.Spotlight-V100`, and similar) are set aside. A file that is not media at all (a `.txt` or `.xml` sidecar) is probed like any other and reported as an ffprobe failure. Pass `--extensions` to restrict the scan; vendor-qc's default list comes from the profile.
+
+**Files not examined:** every file a directory scan passes over (wrong extension, or system file) is listed with the reason in `<report-dir>/not_examined.csv`, and the log gives the count. The report folder itself is never scanned.
 
 ### `acr check-tools`
 

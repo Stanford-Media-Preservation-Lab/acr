@@ -7,16 +7,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-DEFAULT_ACCESSIONED_DOC_EXTENSIONS = [
-    ".mov", ".mp4", ".mkv", ".mxf", ".avi", ".wav", ".dv", ".m4v",
-]
 
 
 @dataclass
 class BatchConfig:
     """Fields shared by both modes."""
     input_path: Path
-    extensions: list[str]
+    extensions: Optional[list[str]]  # None = examine every file (accessioned-doc default)
     report_dir: Path
     csv_path: Path
     log_file: Path

@@ -10,19 +10,19 @@ from __future__ import annotations
 
 import argparse
 import sys
+from typing import Optional
 from datetime import datetime
 from pathlib import Path
 
 from acr import deps, preflight
 from acr.batch import run_batch
 from acr.config import (
-    DEFAULT_ACCESSIONED_DOC_EXTENSIONS,
     BatchConfig,
     AccessionedDocConfig,
     VendorQCConfig,
 )
 from acr._version import __version__
-from acr.intake import discover_files
+from acr.intake import discover, write_not_examined
 from acr.logs import setup_logging
 from acr.modes import accessioned_doc, vendor_qc
 from acr.policy import load_profile
@@ -80,7 +80,7 @@ def add_vendor_qc_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def add_accessioned_doc_arguments(parser: argparse.ArgumentParser) -> None:
-    add_shared_arguments(parser, default_extensions=list(DEFAULT_ACCESSIONED_DOC_EXTENSIONS))
+    add_shared_arguments(parser, default_extensions=None)  # None = examine every file
     parser.add_argument(
         "--strict-decode-check", dest="strict_decode_check", action="store_true", default=True,
         help="ffmpeg null-pass essence decode check (default: on — this mode's main "
@@ -89,7 +89,7 @@ def add_accessioned_doc_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-strict-decode-check", dest="strict_decode_check", action="store_false")
 
 
-def _build_batch_config(args: argparse.Namespace, extensions: list[str]) -> BatchConfig:
+def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]]) -> BatchConfig:
     report_dir = args.report_dir
     csv_path = args.csv or (report_dir / "summary.csv")
     log_file = args.log_file or Path(
@@ -121,6 +121,20 @@ def _summarize(reports, log, csv_path: Path) -> int:
     return 1 if counts.get("FAIL") or counts.get("TOOL_FAILURE") else 0
 
 
+def _discover_and_report(input_path: Path, batch: BatchConfig, log) -> list[Path]:
+    """Find the files to examine; list every file passed over in not_examined.csv."""
+    try:
+        found = discover(input_path, batch.extensions, exclude_dir=batch.report_dir)
+    except ValueError as e:
+        sys.exit(f"ERROR: {e}")
+    if found.not_examined:
+        path = batch.report_dir / "not_examined.csv"
+        write_not_examined(found.not_examined, path)
+        log.warning(f"{len(found.not_examined)} file(s) were NOT examined (wrong extension, or system "
+                    f"files) — listed in {path}")
+    return found.files
+
+
 def run_vendor_qc(args: argparse.Namespace) -> int:
     extensions = args.extensions
     if not extensions:
@@ -138,10 +152,7 @@ def run_vendor_qc(args: argparse.Namespace) -> int:
         layers.append("ffmpeg_null")
     batch.tool_versions = preflight.require_working_tools(layers, log)
 
-    try:
-        files = discover_files(args.input, batch.extensions)
-    except ValueError as e:
-        sys.exit(f"ERROR: {e}")
+    files = _discover_and_report(args.input, batch, log)
 
     log.info(f"acr vendor-qc — profile={args.profile!r}, {len(files)} file(s) discovered")
 
@@ -168,10 +179,7 @@ def run_accessioned_doc(args: argparse.Namespace) -> int:
         layers.append("ffmpeg_null")
     batch.tool_versions = preflight.require_working_tools(layers, log)
 
-    try:
-        files = discover_files(args.input, batch.extensions)
-    except ValueError as e:
-        sys.exit(f"ERROR: {e}")
+    files = _discover_and_report(args.input, batch, log)
 
     log.info(f"acr accessioned-doc — {len(files)} file(s) discovered")
 
