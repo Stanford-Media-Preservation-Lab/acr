@@ -223,6 +223,13 @@ class TestBenignProbeNotices:
         assert "2 edit-list notice(s)" in r["edit_list"].detail
         assert r["probe_integrity"].status == "PASS"
 
+    def test_companion_index_entry_line_belongs_to_the_edit_list_result(self):
+        """R05 prints two lines for one edit list."""
+        companion = "[mov,mp4,m4a,3gp,3g2,mj2 @ 0x1] st: 0 edit list 1 Cannot find an index entry before timestamp: 0."
+        r = self._by_name(self.EDIT_LIST + "\n" + companion)
+        assert r["edit_list"].status == "WARN" and "2 edit-list notice(s)" in r["edit_list"].detail
+        assert r["probe_integrity"].status == "PASS"
+
     def test_unknown_line_next_to_known_ones_still_warns(self):
         r = self._by_name(self.ZERO_DURATION + "\n[mov @ 0x1] something unexpected")
         assert r["probe_integrity"].status == "WARN"

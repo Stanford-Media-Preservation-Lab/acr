@@ -155,3 +155,38 @@ class TestPacketParsing:
                             lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "Invalid data"))
         with pytest.raises(RuntimeError):
             ffprobe.get_audio_packet_timing(tmp_path / "f.mkv", 0)
+
+
+class TestIrregularTimestamps:
+    """R09: gaps and overlaps in comparable numbers mean the timestamps cannot be trusted."""
+
+    PROBE = {"streams": [{"index": 1, "codec_type": "audio", "codec_name": "mp2"}]}
+
+    def _jittery(self, n=2000):
+        # every other packet is stamped 8 ms too early, then catches up: overlaps and gaps alternate
+        out, t = [], 0.0
+        for i in range(n):
+            out.append((t - (0.03 if i % 2 else 0.0), PKT))
+            t += PKT
+        return out
+
+    def test_jittery_stream_is_irregular(self):
+        s = analyze_audio_packets(self._jittery())
+        assert s.overlaps > 100 and len(s.gaps) > 100 and s.irregular
+
+    def test_real_dropouts_are_not_irregular(self):
+        s = analyze_audio_packets(timeline(1000, {200: 3 * FRAME, 600: 5 * FRAME}))
+        assert not s.irregular
+
+    def test_a_few_stray_overlaps_do_not_make_it_irregular(self):
+        pkts = timeline(2000, {500: 3 * FRAME})
+        for i in (100, 300, 900):
+            pkts[i] = (pkts[i][0] - 0.02, PKT)
+        assert not analyze_audio_packets(pkts).irregular
+
+    def test_check_reports_skip_not_missing_audio(self, monkeypatch):
+        from acr.tools import ffprobe
+        monkeypatch.setattr(ffprobe, "get_audio_packet_timing", lambda path, i: self._jittery())
+        (r,) = ag.check_audio_timestamp_gaps(Path("r09.mpeg"), self.PROBE, "accessioned_doc")
+        assert r.status == "SKIP" and "too irregular" in r.detail and "packet_timestamp_order" in r.detail
+        assert "missing" not in r.detail
