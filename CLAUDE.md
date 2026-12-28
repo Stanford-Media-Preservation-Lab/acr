@@ -251,18 +251,7 @@ the FAIL paths):
 
 ## Known issues and investigations
 
-- **Directory scans silently skip files by extension (open, not fixed).**
-  `intake.discover_files()` filters a directory's contents by suffix against
-  the configured extension list (`DEFAULT_ACCESSIONED_DOC_EXTENSIONS` in
-  `config.py` for accessioned-doc; the profile's `container_extensions` for
-  vendor-qc; `--extensions` overrides either), so a file with no extension, or an
-  extension that isn't listed, is never examined and never reported. The
-  v0.2.0 missing-extension fix (`EXTENSION_FORMAT_MISMATCH`) only helps when
-  such a file is passed directly, because `discover_files()` returns a single
-  file path as-is. Nothing in the output records which files a directory scan
-  passed over. Deliberately left unfixed: what acr should do about unexpected
-  files and non-media files (pre-flight checks, directory layout rules) is a
-  pending design discussion, and the answer determines the fix.
+- **Directory scans and files not examined (fixed on branch `files-not-examined`).** `intake.discover()` now returns the files to examine and a list of everything passed over, with the reason; the CLI writes that list to `<report-dir>/not_examined.csv` and logs the count. `accessioned-doc` defaults to examining every file (no extension filter), setting aside only OS housekeeping files (still listed); `vendor-qc` still filters by the profile's `container_extensions` but now lists what it skipped. The report folder is never scanned. Open: non-media files (sidecars) are probed and shown as ffprobe failures; what acr should do about them (pre-flight checks, directory layout rules) is still a pending design discussion.
 - **`MediaConch/v210_quad_ntsc.xml` is unverified** (v0.3.0 replaced the original with a vrecord-derived policy; this entry describes the original, and nothing recorded here shows the new one run against a real 2" Quad delivery either) — translated from
   `smpl_qc_v210.py`'s `POLICY_DEFAULTS` dict into MediaConch rule syntax
   (mirroring `srw/MediaConch/WAV_policy.xml`'s structure), but never run
