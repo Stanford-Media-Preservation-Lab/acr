@@ -318,6 +318,12 @@ class TestMatroskaStreamDurations:
     def test_mkv_audio_much_shorter_than_video_warns(self):
         (r,) = check_av_duration_sync(self._mkv("00:00:10.000000000", "00:00:07.000000000"))
         assert r.status == "WARN" and r.pattern_id == "STREAM_DURATION_MISMATCH"
+        assert "audio ends first" in r.detail and "video 10.000s, audio 7.000s" in r.detail
+
+    def test_message_names_the_shorter_stream_when_video_ends_first(self):
+        # R10: video 56.556 s, audio 113.113 s
+        (r,) = check_av_duration_sync(self._mkv("00:00:56.556000000", "00:01:53.113000000"))
+        assert "video ends first" in r.detail and "video 56.556s, audio 113.113s" in r.detail
 
     def test_still_skips_when_no_duration_anywhere(self):
         probe = {"streams": [{"codec_type": "video"}, {"codec_type": "audio"}]}

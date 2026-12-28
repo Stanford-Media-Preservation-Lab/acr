@@ -273,9 +273,12 @@ def check_av_duration_sync(probe: dict, threshold_s: float = 1.0) -> list[CheckR
     delta = abs(v_dur - a_dur)
     if delta <= threshold_s:
         return [CheckResult("av_duration_sync", "PASS", f"{delta:.4f}s (threshold {threshold_s}s)")]
+    shorter, longer = ("video", "audio") if v_dur < a_dur else ("audio", "video")
     return [CheckResult(
         "av_duration_sync", "WARN",
-        f"{delta:.4f}s — audio and video durations differ by more than {threshold_s}s",
+        f"{delta:.4f}s — audio and video durations differ by more than {threshold_s}s: "
+        f"video {v_dur:.3f}s, audio {a_dur:.3f}s ({shorter} ends first; the {longer} continues for "
+        f"{delta:.1f}s after it)",
         pattern_id="STREAM_DURATION_MISMATCH",
     )]
 
