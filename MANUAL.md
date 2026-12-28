@@ -99,6 +99,9 @@ examined**. The tool versions found are recorded in every report (`tool_versions
 
 ## Check catalog
 
+Decode failures are summarized, not pasted: the `essence_null_pass_*` details group ffmpeg's messages by component and text (memory addresses removed), count them, and show the most frequent first, for example `500 message(s), 1 distinct: prores: invalid frame header (x500)`. Harmless notes such as "Guessed Channel Layout" are ignored. A 0-byte file fails `file_not_empty`.
+
+
 ### Shared (both modes) — `analysis/crosscheck.py`
 
 | Check | What it does |

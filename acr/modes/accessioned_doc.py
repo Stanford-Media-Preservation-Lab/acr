@@ -54,6 +54,9 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
     report = FileReport(path=path, mode="accessioned_doc")
     report.file_size = path.stat().st_size
     report.tool_versions = dict(config.batch.tool_versions)
+    if report.file_size == 0:
+        report.add(CheckResult("file_not_empty", "FAIL", "File is empty (0 bytes)"))
+        return report
 
     try:
         probe, probe_stderr = ffprobe.probe_file(path)

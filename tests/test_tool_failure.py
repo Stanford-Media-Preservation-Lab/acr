@@ -268,3 +268,14 @@ class TestCheckNotPerformed:
         mt = [c for c in report.checks if c.name == "mediatrace"]
         assert mt and mt[0].status == "WARN"
         assert report.overall_status in ("WARN", "FAIL")
+
+
+class TestEmptyFile:
+    def test_zero_byte_file_fails_with_clear_message(self, tmp_path):
+        f = tmp_path / "empty.mov"
+        f.write_bytes(b"")
+        batch = BatchConfig(input_path=tmp_path, extensions=None, report_dir=tmp_path / "r",
+                            csv_path=tmp_path / "s.csv", log_file=tmp_path / "l.log")
+        report = accessioned_doc.process_file(f, AccessionedDocConfig(batch=batch))
+        assert report.overall_status == "FAIL"
+        assert report.checks[0].name == "file_not_empty" and "0 bytes" in report.checks[0].detail
