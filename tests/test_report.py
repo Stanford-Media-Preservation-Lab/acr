@@ -149,3 +149,24 @@ class TestFileStatus:
         assert back.file_status == "DOCUMENTED"
         old = r.to_json_dict(); old.pop("worst_check_status"); old["overall_status"] = "FAIL"
         assert FileReport.from_json_dict(old, Path("f.mov")).file_status == "FAILED"
+
+
+class TestOriginInReports:
+    def test_origin_round_trips_through_json_and_csv(self):
+        from acr.report.csv_summary import to_csv_row
+        r = FileReport(path=Path("f.mov"), mode="accessioned_doc", origin="project-partner")
+        d = r.to_json_dict()
+        assert d["origin"] == "project-partner"
+        assert FileReport.from_json_dict(d, Path("f.mov")).origin == "project-partner"
+        assert to_csv_row(r)["origin"] == "project-partner"
+
+    def test_worker_stamps_origin_even_on_tool_failure(self, tmp_path):
+        from acr.batch import _run_worker_safe
+        from acr.config import AccessionedDocConfig, BatchConfig
+
+        def boom(path, cfg):
+            raise RuntimeError("x")
+        batch = BatchConfig(input_path=tmp_path, extensions=None, report_dir=tmp_path / "r",
+                            csv_path=tmp_path / "s.csv", log_file=tmp_path / "l.log", origin="donor")
+        rep = _run_worker_safe(boom, tmp_path / "f.mov", "accessioned_doc", AccessionedDocConfig(batch=batch))
+        assert rep.file_status == "TOOL_FAILURE" and rep.origin == "donor"

@@ -91,6 +91,7 @@ class FileReport:
     matched_patterns: list = field(default_factory=list)
     error: Optional[str] = None
     tool_versions: dict = field(default_factory=dict)  # which tool versions produced this report
+    origin: Optional[str] = None  # vendor | donor | project-partner | ... (see config.ORIGIN_CHOICES)
 
     @property
     def file_status(self) -> str:
@@ -143,6 +144,7 @@ class FileReport:
             matched_patterns=data.get("matched_patterns", []),
             error=data.get("error"),
             tool_versions=data.get("tool_versions", {}),
+            origin=data.get("origin"),
         )
         for c in data.get("checks", []):
             report.checks.append(CheckResult(
@@ -159,6 +161,7 @@ class FileReport:
             "timestamp": datetime.now().isoformat(),
             "file": str(self.path),
             "file_size": self.file_size,
+            "origin": self.origin,
             "file_status": self.file_status,
             "worst_check_status": self.overall_status,
             "remediation": self.remediation,

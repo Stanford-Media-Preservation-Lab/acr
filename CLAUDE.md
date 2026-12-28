@@ -51,6 +51,12 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **`--origin` (branch `file-origin`, 2026-12-28).** Optional label for where a batch came
+  from (vendor / donor / project-partner / educational-distributor / other), written to every
+  JSON report and CSV row. Prompted by the repository managers' "file origin" idea (SMPL / SDR /
+  vendor / depositor); Michael said to build it now and let Geoff and the managers change the
+  labels later, which is one list (`ORIGIN_CHOICES` in `config.py`). vendor-qc defaults to
+  `vendor`.
 - **File-level status words (branch `file-status-names`).** A check is PASS/WARN/FAIL/SKIP/INFO;
   a file is now accessioned-doc `CLEAN` / `DOCUMENTED` / `FAILED` or vendor-qc `PASS` /
   `WARNING` / `BLOCKING` (`file_status` in the JSON and CSV; `worst_check_status` keeps the old

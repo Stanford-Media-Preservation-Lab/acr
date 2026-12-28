@@ -119,3 +119,32 @@ class TestLegacyModeName:
         help_text = build_arg_parser().format_help()
         assert "accessioned-doc" in help_text
         assert "donor-triage" not in help_text
+
+
+class TestOrigin:
+    """--origin is recorded in every report; vendor-qc defaults to 'vendor'."""
+
+    def _args(self, *argv):
+        from acr import cli
+        return cli.build_arg_parser().parse_args(list(argv))
+
+    def test_origin_choices_are_one_list(self):
+        from acr.config import ORIGIN_CHOICES
+        assert "vendor" in ORIGIN_CHOICES and "donor" in ORIGIN_CHOICES and "project-partner" in ORIGIN_CHOICES
+
+    def test_unknown_origin_is_rejected(self):
+        import pytest
+        with pytest.raises(SystemExit):
+            self._args("accessioned-doc", "in", "--origin", "bogus")
+
+    def test_accessioned_doc_default_is_unset_and_option_is_kept(self):
+        from acr import cli
+        a = self._args("accessioned-doc", "in")
+        assert cli._build_batch_config(a, None).origin is None
+        a = self._args("accessioned-doc", "in", "--origin", "donor")
+        assert cli._build_batch_config(a, None).origin == "donor"
+
+    def test_vendor_qc_defaults_to_vendor(self):
+        from acr import cli
+        a = self._args("vendor-qc", "in", "--profile", "x")
+        assert cli._build_batch_config(a, [".mov"]).origin == "vendor"

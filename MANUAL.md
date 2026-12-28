@@ -242,6 +242,7 @@ match one of these; severity is resolved per-mode at report-assembly time.
   "timestamp": "...",
   "file": "...",
   "file_size": 12345,
+  "origin": "vendor",
   "file_status": "WARNING",
   "worst_check_status": "WARN",
   "remediation": [],
@@ -257,6 +258,12 @@ Note: raw MediaInfo/ffprobe/MediaTrace/ExifTool dumps are **not** persisted
 to the JSON report (kept in memory for the run that produced them only) —
 this keeps report files small across a large batch; `checks` + `frame_stats`
 capture what's needed for review.
+
+**Origin.** `--origin vendor|donor|project-partner|educational-distributor|other`
+records where a batch came from, in every JSON report and CSV row, so reports can be
+filtered by origin later. `vendor-qc` defaults to `vendor`; `accessioned-doc` leaves it
+unset (`null`) unless given. The labels are one list in `acr/config.py`
+(`ORIGIN_CHOICES`) and are expected to change once the repository managers weigh in.
 
 **File status.** Each *check* is `PASS`, `WARN`, `FAIL`, `SKIP` or `INFO`. Each *file*
 gets one word for its whole examination, so a check `FAIL` is never confused with a
@@ -296,7 +303,7 @@ crash on a damaged file looks the same as a crash caused by a broken install, ac
 reports both as "could not finish examining this file", and does not call the file
 good or bad.
 
-**CSV summary** — one row per file: `filename, mode, [profile,] file_status,
+**CSV summary** — one row per file: `filename, mode, [profile,] origin, file_status,
 file_size_bytes, video_codec, width, height, fps_rational, audio_codec,
 audio_sample_rate, frame_analysis_done, anomalous_frame_count,
 anomalous_frame_type, trim_duration_s, matched_patterns, error`.

@@ -9,6 +9,11 @@ from typing import Optional
 
 
 
+# Where a file came from. The labels are meant to be easy to change (Emma/Geoff/the
+# repository managers may want different ones): edit this one list and nothing else.
+ORIGIN_CHOICES = ["vendor", "donor", "project-partner", "educational-distributor", "other"]
+
+
 @dataclass
 class BatchConfig:
     """Fields shared by both modes."""
@@ -21,6 +26,7 @@ class BatchConfig:
     resume: bool = True
     full: bool = False  # frame-level packet timing analysis
     tool_versions: dict = field(default_factory=dict)  # filled in by the pre-flight check
+    origin: Optional[str] = None  # where the files came from; one of ORIGIN_CHOICES, recorded in every report
 
 
 @dataclass
