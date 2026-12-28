@@ -17,6 +17,7 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
+from acr.analysis.ffmpeg_log import format_summary, summarize_log
 from acr.report.schema import CheckResult
 from acr.tools.errors import raise_for_tool_failure
 
@@ -53,10 +54,11 @@ def run_essence_checks(path: Path, extra_input_args: Optional[list[str]] = None)
     """
     results = []
     permissive_ok, permissive_stderr = run_null_pass(path, strict=False, extra_input_args=extra_input_args)
-    if permissive_stderr:
+    permissive = summarize_log(permissive_stderr)
+    if permissive.has_problems:
         results.append(CheckResult(
             "essence_null_pass_permissive", "INFO" if permissive_ok else "WARN",
-            f"ffmpeg null pass warnings: {permissive_stderr[:300]}",
+            f"ffmpeg null pass warnings: {format_summary(permissive)}",
         ))
     else:
         results.append(CheckResult("essence_null_pass_permissive", "PASS", "No decode warnings"))
@@ -65,8 +67,11 @@ def run_essence_checks(path: Path, extra_input_args: Optional[list[str]] = None)
     if strict_ok:
         results.append(CheckResult("essence_null_pass_strict", "PASS", "Clean decode, no hard errors"))
     else:
+        strict = summarize_log(strict_stderr)
         results.append(CheckResult(
             "essence_null_pass_strict", "FAIL",
-            f"Decode failed under -xerror: {strict_stderr[:300]}",
+            f"Decode failed under -xerror: {format_summary(strict)}"
+            if strict.has_problems else
+            f"Decode failed under -xerror (ffmpeg gave no message): {strict_stderr[:200]}",
         ))
     return results
