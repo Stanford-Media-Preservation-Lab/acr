@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 from acr.analysis.crosscheck import run_crosscheck
+from acr.analysis.audio_gaps import check_audio_timestamp_gaps
 from acr.analysis.frame_timing import classify_frame_timing
 from acr.analysis.patterns import get_pattern
 from acr.config import VendorQCConfig
@@ -296,6 +297,12 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
             raise
         except Exception as e:
             report.add(check_not_performed("frame_timing", "frame timing analysis", e))
+        try:
+            report.add_all(check_audio_timestamp_gaps(path, probe, "vendor_qc"))
+        except ToolFailure:
+            raise
+        except Exception as e:
+            report.add(check_not_performed("audio_timestamp_gaps", "audio gap check", e))
 
     if config.strict_decode_check:
         try:

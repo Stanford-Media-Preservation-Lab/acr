@@ -110,6 +110,17 @@ PATTERN_REGISTRY: list[Pattern] = [
         "(-fflags +genpts) in a copy, never in place",
         mode_scope="both",
     ),
+    Pattern(
+        "AUDIO_TIMESTAMP_GAPS", "WARN", None,
+        "Holes in the audio timeline: audio packets start later than the previous one ends",
+        "Capture dropped chunks of audio while video kept running (seen on vrecord captures: "
+        "bursts of a few seconds, each gap a whole number of video frames); the file still "
+        "decodes and passes container and codec checks",
+        "Audio is missing from the master itself. Expect lost sync in any derivative that lays "
+        "samples end to end; for derivatives, fill the gaps with silence from the timestamps "
+        "(ffmpeg -af aresample=async=1). Consider re-capturing if the tape is available",
+        mode_scope="both",
+    ),
 ]
 
 _BY_ID = {p.pattern_id: p for p in PATTERN_REGISTRY}

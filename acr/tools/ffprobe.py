@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from typing import Optional
 
 from acr.tools.errors import raise_for_tool_failure
 
@@ -73,3 +74,39 @@ def get_packet_durations(path: Path) -> list[float]:
             except ValueError:
                 pass
     return durations
+
+
+def get_audio_packet_timing(path: Path, audio_index: int) -> list[tuple[float, Optional[float]]]:
+    """(pts_time, duration_time) per packet of audio stream a:<audio_index>, in file order.
+
+    Packets only, no decoding. duration_time is None when ffprobe reports N/A;
+    packets with no pts are skipped. CSV output keeps memory small compared with JSON.
+    """
+    cmd = [
+        "ffprobe", "-v", "error",
+        "-select_streams", f"a:{audio_index}",
+        "-show_entries", "packet=pts_time,duration_time",
+        "-of", "csv=p=0",
+        str(path),
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_PACKETS)
+    raise_for_tool_failure("ffprobe", r.returncode, r.stderr)
+    if r.returncode != 0:
+        raise RuntimeError(f"ffprobe audio packets returned {r.returncode}: {r.stderr.strip()[:400]}")
+    packets: list[tuple[float, Optional[float]]] = []
+    for line in r.stdout.splitlines():
+        parts = line.strip().split(",")
+        if not parts or parts[0] in ("", "N/A"):
+            continue
+        try:
+            pts = float(parts[0])
+        except ValueError:
+            continue
+        dur: Optional[float] = None
+        if len(parts) > 1 and parts[1] not in ("", "N/A"):
+            try:
+                dur = float(parts[1])
+            except ValueError:
+                dur = None
+        packets.append((pts, dur))
+    return packets
