@@ -196,6 +196,18 @@ def _interpret_frame_stats(stats, thresholds: dict) -> list[CheckResult]:
             pattern_id=pattern.pattern_id,
         )]
 
+    if stats.classification == "FINAL_FRAME_STRETCH":
+        pattern = get_pattern("FINAL_FRAME_STRETCH")
+        _, last = stats.anomalous_positions[0]
+        return [CheckResult(
+            "frame_timing", "INFO",
+            f"The last frame is stretched: {last:.3f}s against {stats.expected_duration:.3f}s for the "
+            f"others ({stats.anomalous_count} frame of {stats.total_frames}); nothing else in the "
+            f"timing is irregular. Noted, not treated as a fault"
+            + (f"; the frame starts at {stats.trim_duration_s:.3f}s" if stats.trim_duration_s is not None else ""),
+            value=stats.trim_duration_s, pattern_id=pattern.pattern_id,
+        )]
+
     if stats.classification == "SPIN_DOWN":
         pattern = get_pattern("VFR_TAIL_ARTIFACT")
         spin_zone = thresholds.get("spin_down_zone", 0.97)

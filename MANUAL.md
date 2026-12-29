@@ -132,6 +132,13 @@ container's packet-duration index, no pixel decode) and classifies into:
 - `TIMEBASE_ROUNDING` — two duration values differing by a tiny amount, no
   large anomalies (benign QuickTime muxer artifact; broadly applicable to
   any 29.97fps QuickTime file, not tied to any particular source equipment)
+- `FINAL_FRAME_STRETCH` — exactly one anomalous frame, and it is the very last frame, lasting
+  longer than normal but no more than 3x (`final_frame_max_ratio`). This is reported as **INFO** in
+  both modes, so it is written into the report but does not change the file's status (PASS / CLEAN).
+  Michael's decision (2026-12-28): it is how a capture that was stopped and finalized ends (seen on
+  an FFV1/MKV vendor delivery, last frame 0.067 s against 0.033 s) and does not harm a transcode.
+  Two or more odd frames at the end, a last frame longer than 3x, or a stretched frame anywhere else
+  are still reported as below. `trim_duration_s` is the timestamp of that frame
 - `SPIN_DOWN` — anomalous frames confined to the tail (`spin_down_zone`
   fraction through the file or later). The name and default profile values
   come from one specific cause (a VTR transport decelerating at end of

@@ -79,17 +79,72 @@ class TestTrimPointUsesTimestamps:
 
     def test_trim_point_comes_from_the_timestamp_not_the_duration_sum(self):
         pts, durations = self._mkv_like()
+        durations = durations[:-2] + [0.067, 0.067]          # two odd frames: a tail artifact
         stats = classify_frame_timing(durations, pts=pts)
         assert stats.classification == "SPIN_DOWN"
-        assert abs(stats.trim_duration_s - (pts[-1] - pts[0])) < 1e-9
-        assert stats.trim_duration_s > sum(durations[:-1]) + 0.5   # the sum under-reports
+        assert abs(stats.trim_duration_s - (pts[-2] - pts[0])) < 1e-9
+        assert stats.trim_duration_s > sum(durations[:-2]) + 0.5   # the sum under-reports
 
     def test_without_timestamps_the_old_sum_is_used(self):
         _, durations = self._mkv_like()
+        durations = durations[:-2] + [0.067, 0.067]
         stats = classify_frame_timing(durations)
-        assert abs(stats.trim_duration_s - sum(durations[:-1])) < 1e-9
+        assert abs(stats.trim_duration_s - sum(durations[:-2])) < 1e-9
 
     def test_mismatched_lengths_fall_back_to_the_sum(self):
         pts, durations = self._mkv_like()
+        durations = durations[:-2] + [0.067, 0.067]
         stats = classify_frame_timing(durations, pts=pts[:-5])
-        assert abs(stats.trim_duration_s - sum(durations[:-1])) < 1e-9
+        assert abs(stats.trim_duration_s - sum(durations[:-2])) < 1e-9
+
+
+class TestFinalFrameStretch:
+    def _frames(self, n=3000, last=0.067):
+        return [0.033] * (n - 1) + [last]
+
+    def test_one_longer_last_frame_is_classified_on_its_own(self):
+        s = classify_frame_timing(self._frames())
+        assert s.classification == "FINAL_FRAME_STRETCH" and s.trim_duration_s is not None
+
+    def test_it_is_not_the_tail_warning(self):
+        assert classify_frame_timing(self._frames()).classification != "SPIN_DOWN"
+
+    def test_a_very_long_last_frame_is_still_a_tail_artifact(self):
+        assert classify_frame_timing(self._frames(last=0.5)).classification == "SPIN_DOWN"
+
+    def test_two_odd_frames_at_the_end_are_still_a_tail_artifact(self):
+        d = [0.033] * 2998 + [0.067, 0.067]
+        assert classify_frame_timing(d).classification == "SPIN_DOWN"
+
+    def test_a_stretched_frame_that_is_not_the_last_one_is_not_excused(self):
+        d = [0.033] * 2999 + [0.033]
+        d[-2] = 0.067
+        assert classify_frame_timing(d).classification == "SPIN_DOWN"
+
+    def test_a_shortened_last_frame_is_not_a_stretch(self):
+        assert classify_frame_timing(self._frames(last=0.010)).classification != "FINAL_FRAME_STRETCH"
+
+
+class TestFinalFrameStretchIsOnlyNoted:
+    def _stats(self):
+        return classify_frame_timing([0.033] * 2999 + [0.067], pts=[i * 0.033367 for i in range(3000)])
+
+    def test_vendor_qc_reports_info_so_the_file_still_passes(self):
+        from acr.modes.vendor_qc import _interpret_frame_stats
+        (c,) = _interpret_frame_stats(self._stats(), {})
+        assert c.status == "INFO" and c.pattern_id == "FINAL_FRAME_STRETCH"
+        assert "last frame is stretched" in c.detail and "0.067s against 0.033s" in c.detail
+
+    def test_accessioned_doc_reports_info_too(self):
+        from acr.modes.accessioned_doc import _interpret_frame_stats
+        (c,) = _interpret_frame_stats(self._stats())
+        assert c.status == "INFO"
+
+    def test_a_file_with_only_this_finding_is_pass_and_clean(self):
+        from pathlib import Path
+        from acr.report.schema import CheckResult, FileReport
+        for mode, word in (("vendor_qc", "PASS"), ("accessioned_doc", "CLEAN")):
+            r = FileReport(path=Path("a.mkv"), mode=mode)
+            r.add(CheckResult("x", "PASS", "ok"))
+            r.add(CheckResult("frame_timing", "INFO", "stretched", pattern_id="FINAL_FRAME_STRETCH"))
+            assert r.file_status == word

@@ -51,6 +51,15 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Single stretched last frame is INFO, not WARN (`md5-sidecars`, 2026-12-28).** A BAVC FFV1/MKV
+  file had one final frame of 0.067 s against 0.033 s and nothing else irregular. Michael suspects
+  how vrecord ends the file (he saw a recent vrecord issue; I could not read the comment, and the
+  issue I could read, #1026, is about 200-500 ms A/V length mismatches) and decided it should be
+  noted in the report but leave the file CLEAN unless a transcoding problem is found.
+  New classification `FINAL_FRAME_STRETCH` (one anomalous frame, the last, over 1.5x and up to 3x
+  normal), pattern `FINAL_FRAME_STRETCH` severity INFO, both modes. Anything else at the tail is
+  still `SPIN_DOWN` (WARN). To be checked against more of the 40 files: if many have it, that is
+  itself information.
 - **Wrong trim point on Matroska (fixed on `md5-sidecars`, 2026-12-28).** `trim_duration_s` was the
   sum of per-frame durations before the first anomalous frame. Matroska stores durations rounded to
   whole milliseconds (0.033 s for 0.033367 s), so over ~42,600 frames the sum fell ~16 s short:

@@ -71,7 +71,7 @@ class FrameStats:
     min_duration: float
     max_duration: float
     duration_histogram: dict  # {duration_str: count}
-    classification: str  # NONE | SPIN_DOWN | DROPPED_FRAMES | TIMEBASE_ROUNDING
+    classification: str  # NONE | SPIN_DOWN | DROPPED_FRAMES | TIMEBASE_ROUNDING | FINAL_FRAME_STRETCH
     trim_duration_s: Optional[float] = None
 
 

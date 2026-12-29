@@ -41,6 +41,14 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "FINAL_FRAME_STRETCH", "INFO", None,
+        "The last video frame lasts longer than the others (a single frame, up to 3x normal)",
+        "Most likely how the capture was stopped and the file finalized; the picture content is "
+        "unaffected and nothing is missing",
+        "No action required; noted so the report is complete",
+        mode_scope="both",
+    ),
+    Pattern(
         "VFR_TIMEBASE_ROUNDING", "WARN", None,
         "Alternating 1001/1002 tick pattern throughout, no large anomalies",
         "Benign QuickTime muxer artifact: video track timescale not a multiple "

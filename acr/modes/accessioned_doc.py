@@ -41,6 +41,18 @@ def _interpret_frame_stats(stats) -> list[CheckResult]:
             pattern_id=pattern.pattern_id,
         )]
 
+    if stats.classification == "FINAL_FRAME_STRETCH":
+        pattern = get_pattern("FINAL_FRAME_STRETCH")
+        _, last = stats.anomalous_positions[0]
+        return [CheckResult(
+            "frame_timing", "INFO",
+            f"The last frame is stretched: {last:.3f}s against {stats.expected_duration:.3f}s for the "
+            f"others ({stats.anomalous_count} frame of {stats.total_frames}); nothing else in the "
+            f"timing is irregular. Noted, not treated as a fault"
+            + (f"; the frame starts at {stats.trim_duration_s:.3f}s" if stats.trim_duration_s is not None else ""),
+            value=stats.trim_duration_s, pattern_id=pattern.pattern_id,
+        )]
+
     # SPIN_DOWN or DROPPED_FRAMES: accessioned-doc doesn't assume tape-capture
     # semantics for arbitrary donor material (raw camera cards, edited masters
     # may have legitimately intentional VFR) — surface as generic detail only.
