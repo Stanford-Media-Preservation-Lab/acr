@@ -51,6 +51,13 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Progress bar shows the running file (`md5-sidecars`, 2026-12-28).** The tqdm bar only moved when
+  a whole file finished, so with `--workers 1` on 25-minute files it sat at 0% and looked frozen.
+  Workers now keep a small status file (file name, start time, last finished check) in a temp folder;
+  the main loop polls every second and shows e.g. `name_pm.mkv 12:34 (after mediaconch_policy)` on the
+  bar (`batch.read_running` / `format_running`; `schema.progress_callback` is the hook, called from
+  `FileReport.add`). It shows the last check finished, not the one running, and no percentage inside
+  a long check such as the strict decode. A failing display can never change a result.
 - **Single stretched last frame is INFO, not WARN (`md5-sidecars`, 2026-12-28).** A BAVC FFV1/MKV
   file had one final frame of 0.067 s against 0.033 s and nothing else irregular. Michael suspects
   how vrecord ends the file (he saw a recent vrecord issue; I could not read the comment, and the
