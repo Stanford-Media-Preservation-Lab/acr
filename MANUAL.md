@@ -318,6 +318,8 @@ crash on a damaged file looks the same as a crash caused by a broken install, ac
 reports both as "could not finish examining this file", and does not call the file
 good or bad.
 
+The same applies when the file itself goes away: acr notes the file's size and modification time before examining it, and if the file is unreadable or different afterwards (a drive unplugged, a share disconnected, a file replaced mid-run) the result is a `TOOL_FAILURE` instead of a report of read errors, and the file is examined again on the next run. A drive that is reconnected and returns the file at the same size before the examination ends cannot be told apart from a normal run; if a drive was disturbed during a run, check the file being examined at that moment.
+
 **CSV summary** — one row per file: `filename, mode, [profile,] origin, file_status,
 file_size_bytes, video_codec, width, height, fps_rational, audio_codec,
 audio_sample_rate, frame_analysis_done, anomalous_frame_count,

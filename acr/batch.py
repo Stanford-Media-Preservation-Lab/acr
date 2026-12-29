@@ -70,6 +70,30 @@ def format_running(running: list[tuple[str, float, str]], max_names: int = 2) ->
     return "; ".join(parts)
 
 
+def _file_signature(path: Path):
+    """(size, modification time) of the file, or None when it cannot be read."""
+    try:
+        st = path.stat()
+        return (st.st_size, st.st_mtime_ns)
+    except OSError:
+        return None
+
+
+def _changed_while_examined(path: Path, before) -> Optional[str]:
+    """Why this file's result cannot be trusted, or None. Checked after the examination."""
+    if before is None:
+        return None  # it could not be read at the start either; the checks already say so
+    after = _file_signature(path)
+    if after is None:
+        return ("the file was no longer readable when its examination finished (drive unplugged or "
+                "share disconnected?); the checks that ran are not a result for this file. "
+                "Reconnect and rerun, and it will be examined again")
+    if after != before:
+        return ("the file changed while it was being examined (size or modification time differ "
+                "from the start); rerun to examine it again")
+    return None
+
+
 def _run_worker_safe(worker_fn: Callable, path: Path, mode: str, mode_config,
                      status_dir: Optional[str] = None) -> FileReport:
     """Runs in the child process. Wraps the entire worker body so one bad
@@ -81,8 +105,14 @@ def _run_worker_safe(worker_fn: Callable, path: Path, mode: str, mode_config,
         started = time.time()
         _write_status(status_file, path.name, started, "-")
         schema.progress_callback = lambda check: _write_status(status_file, path.name, started, check)
+    before = _file_signature(path)
     try:
         report = worker_fn(path, mode_config)
+        changed = _changed_while_examined(path, before)
+        if changed:
+            # A drive pulled or a share dropped mid-file leaves checks that failed on read errors,
+            # not on the file. Such a report must not count as complete, so resume will redo it.
+            report = FileReport(path=path, mode=mode, overall_status="TOOL_FAILURE", error=changed)
     except Exception as e:
         report = FileReport(path=path, mode=mode, overall_status="TOOL_FAILURE", error=str(e))
     finally:

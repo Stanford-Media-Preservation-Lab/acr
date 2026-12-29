@@ -77,3 +77,49 @@ class TestWorkerReportsProgress:
             return FileReport(path=path, mode="accessioned_doc")
         batch._run_worker_safe(worker, Path("a.mkv"), "accessioned_doc", object())
         assert schema.progress_callback is None
+
+
+class TestFileChangedWhileExamined:
+    def test_vanished_file_becomes_tool_failure(self, tmp_path):
+        from acr.batch import _run_worker_safe
+        from acr.report.schema import FileReport
+        f = tmp_path / "x.mkv"
+        f.write_bytes(b"x" * 10)
+
+        def worker(path, cfg):
+            path.unlink()  # the drive goes away mid-examination
+            return FileReport(path=path, mode="vendor_qc", overall_status="FAIL")
+
+        r = _run_worker_safe(worker, f, "vendor_qc", None)
+        assert r.overall_status == "TOOL_FAILURE"
+        assert "no longer readable" in r.error
+
+    def test_changed_file_becomes_tool_failure(self, tmp_path):
+        from acr.batch import _run_worker_safe
+        from acr.report.schema import FileReport
+        f = tmp_path / "x.mkv"
+        f.write_bytes(b"x" * 10)
+
+        def worker(path, cfg):
+            path.write_bytes(b"y" * 20)
+            return FileReport(path=path, mode="vendor_qc", overall_status="PASS")
+
+        r = _run_worker_safe(worker, f, "vendor_qc", None)
+        assert r.overall_status == "TOOL_FAILURE" and "changed" in r.error
+
+    def test_untouched_file_keeps_its_report(self, tmp_path):
+        from acr.batch import _run_worker_safe
+        from acr.report.schema import FileReport
+        f = tmp_path / "x.mkv"
+        f.write_bytes(b"x" * 10)
+        r = _run_worker_safe(lambda p, c: FileReport(path=p, mode="vendor_qc", overall_status="PASS"),
+                             f, "vendor_qc", None)
+        assert r.overall_status == "PASS"
+
+    def test_file_missing_from_the_start_keeps_the_checks_own_result(self, tmp_path):
+        from acr.batch import _run_worker_safe
+        from acr.report.schema import FileReport
+        f = tmp_path / "gone.mkv"
+        r = _run_worker_safe(lambda p, c: FileReport(path=p, mode="vendor_qc", overall_status="FAIL"),
+                             f, "vendor_qc", None)
+        assert r.overall_status == "FAIL"
