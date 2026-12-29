@@ -112,12 +112,13 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
-        "CHECKSUM_SIDECAR_MISSING", "FAIL", "WARN",
+        "CHECKSUM_SIDECAR_MISSING", "FAIL", None,
         "No checksum sidecar was delivered with the file",
-        "The sender did not supply checksums (common for donor material; a vendor delivery is "
-        "expected to include them)",
-        "Ask the sender for checksums; if none exist, record the file's own checksum on receipt "
-        "(checksum-tools -a generate) so later copies can be verified",
+        "A checksum sidecar was not generated or delivered before acr ran (the lab generates "
+        "sidecars for received collections before running acr; a vendor delivery is expected to "
+        "include them)",
+        "Generate the sidecar with checksum-tools (-a generate -e .md5) or get it from the "
+        "sender, then run acr again",
         mode_scope="both",
     ),
     Pattern(

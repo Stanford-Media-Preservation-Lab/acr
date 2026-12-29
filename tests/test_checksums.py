@@ -125,11 +125,11 @@ class TestCheckResults:
         assert r.status == "FAIL" and r.pattern_id == "CHECKSUM_MISMATCH"
         assert "aaaa" in r.detail and "bbbb" in r.detail
 
-    def test_missing_sidecar_fails_vendor_qc_but_only_warns_accessioned_doc(self, monkeypatch):
+    def test_missing_sidecar_fails_in_both_modes(self, monkeypatch):
         self._verdict(monkeypatch, checksums.MISSING)
         (v,) = custody.check_checksum_sidecar(Path("a.mkv"), "vendor_qc")
         (a,) = custody.check_checksum_sidecar(Path("a.mkv"), "accessioned_doc")
-        assert v.status == "FAIL" and a.status == "WARN"
+        assert v.status == "FAIL" and a.status == "FAIL"
         assert v.pattern_id == a.pattern_id == "CHECKSUM_SIDECAR_MISSING"
 
     def test_unreadable_sidecar_is_a_warn_saying_not_performed(self, monkeypatch):

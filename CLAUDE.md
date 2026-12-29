@@ -57,8 +57,8 @@ real local files (see "Verification done so far" below).
   acr calls the lab's `checksum-tools` CLI (required tool, in pre-flight and `acr check-tools`;
   installed with system pip on workstations, so not importable from acr's pipx venv) instead of
   hashing itself. `checksum_sidecar` check in both modes: mismatch = FAIL; missing = FAIL in
-  vendor-qc, WARN in accessioned-doc (my recommendation, not yet confirmed by Michael);
-  unreadable sidecar = WARN. checksum-tools exits 0 when there is no sidecar, so the printed text
+  both modes (Michael, 2026-12-28: collections received without sidecars always get them
+  generated before acr runs, so a missing one is a skipped step); unreadable sidecar = WARN. checksum-tools exits 0 when there is no sidecar, so the printed text
   decides, and it is run with `-c /nonexistent` to ignore `~/.checksum-tools`. Files without
   sidecars are listed up front (`missing_checksums.csv`); `--require-sidecars` exits 4;
   `--no-checksum-check` and `--sidecar-extension` exist. `.md5` files next to their file are set
