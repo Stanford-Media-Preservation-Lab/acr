@@ -18,12 +18,14 @@ set aside (and still listed).
 from __future__ import annotations
 
 import csv
+import fnmatch
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
 REASON_EXTENSION = "extension not in the scan list"
 REASON_JUNK = "operating-system or hidden metadata file"
+REASON_EXCLUDED = "excluded by operator (--exclude)"
 REASON_SIDECAR = "checksum sidecar for "  # followed by the file it belongs to
 
 JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini", ".localized", ".apdisk", ".volumeicon.icns"}
@@ -35,6 +37,7 @@ JUNK_DIR_NAMES = {".spotlight-v100", ".trashes", ".fseventsd", ".temporaryitems"
 class Discovery:
     files: list[Path] = field(default_factory=list)
     not_examined: list[tuple[Path, str]] = field(default_factory=list)
+    unmatched_excludes: list[str] = field(default_factory=list)  # --exclude patterns that matched no file
 
 
 def is_junk(path: Path, root: Path) -> bool:
@@ -49,22 +52,49 @@ def is_junk(path: Path, root: Path) -> bool:
     return any(p.lower() in JUNK_DIR_NAMES for p in parts)
 
 
+def _matches_exclude(path: Path, root: Path, pattern: str) -> bool:
+    """A pattern matches a file's name or its path relative to the input folder (shell-style wildcards)."""
+    try:
+        rel = path.relative_to(root).as_posix()
+    except ValueError:
+        rel = path.as_posix()
+    return fnmatch.fnmatchcase(path.name, pattern) or fnmatch.fnmatchcase(rel, pattern)
+
+
 def discover(
     input_path: Path,
     extensions: Optional[list[str]],
     exclude_dir: Optional[Path] = None,
     sidecar_extension: Optional[str] = ".md5",
+    exclude: Optional[list[str]] = None,
 ) -> Discovery:
     """Find files to examine under input_path and list everything passed over.
 
     extensions=None picks up every non-junk file. exclude_dir (the report
-    folder) is skipped entirely so acr never examines its own output.
+    folder) is skipped entirely so acr never examines its own output. exclude is a
+    list of names or wildcard patterns the operator chose to set aside; those files
+    are listed with the reason and any pattern that matched nothing is returned in
+    unmatched_excludes (a typo must not look like success).
     """
     exts = None if not extensions else {(e if e.startswith(".") else f".{e}").lower() for e in extensions}
     result = Discovery()
+    patterns = list(exclude or [])
+    matched: set[str] = set()
+
+    def excluded_by_operator(p: Path, root: Path) -> bool:
+        hit = False
+        for pat in patterns:
+            if _matches_exclude(p, root, pat):
+                matched.add(pat)
+                hit = True
+        return hit
 
     if input_path.is_file():
-        result.files = [input_path]
+        if excluded_by_operator(input_path, input_path.parent):
+            result.not_examined = [(input_path, REASON_EXCLUDED)]
+        else:
+            result.files = [input_path]
+        result.unmatched_excludes = [p for p in patterns if p not in matched]
         return result
     if not input_path.is_dir():
         raise ValueError(f"{input_path!r} is not a file or directory")
@@ -79,6 +109,8 @@ def discover(
                 continue
         if is_junk(p, input_path):
             result.not_examined.append((p, REASON_JUNK))
+        elif excluded_by_operator(p, input_path):
+            result.not_examined.append((p, REASON_EXCLUDED))
         elif sidecar_extension and p.suffix.lower() == sidecar_extension.lower() and p.with_suffix("").is_file():
             # `x.mkv.md5` next to `x.mkv`: a companion of that file, not media of its own
             result.not_examined.append((p, REASON_SIDECAR + p.with_suffix("").name))
@@ -86,6 +118,7 @@ def discover(
             result.not_examined.append((p, REASON_EXTENSION))
         else:
             result.files.append(p)
+    result.unmatched_excludes = [pat for pat in patterns if pat not in matched]
     return result
 
 

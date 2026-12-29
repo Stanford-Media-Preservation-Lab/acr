@@ -64,6 +64,7 @@ real local files (see "Verification done so far" below).
   blank asks again, `n`/Ctrl-C/EOF exit 0 with nothing examined; `-y/--yes` and a non-terminal stdin skip the
   question so scheduled runs never hang (`cli.confirm_examination`). Each file is probed again
   when examined; the scan time is printed after the summary so we can decide from real numbers whether to reuse the scan result (it would mean keeping ffprobe's stderr, passing the result to the workers, and re-probing unreadable files). Not yet run on a real collection.
+- **`--exclude` (`md5-sidecars`, 2026-12-29).** Michael: the drive was unplugged during the largest HD file (283.57 GB) of the BAVC run; the three HDCAM files (1920x1080, tff) will BLOCK against `ffv1_mkv_ntsc` and need an HD profile, so he does not want to re-run them now. `--exclude NAME` (repeatable; name, relative path or wildcard) sets files aside, listed in `not_examined.csv` as `excluded by operator (--exclude)` (`intake.REASON_EXCLUDED`); a pattern matching nothing is a warning (`Discovery.unmatched_excludes`). Idea not built: after each file, confirm it still exists at the same size and otherwise mark TOOL_FAILURE, because a drive pulled mid-file may leave a JSON of read errors that resume treats as complete.
 - **Human-readable file size (`md5-sidecars`, 2026-12-29).** JSON gets `file_size_human` (e.g.
   `"403.75 MB"`) beside the exact `file_size` in bytes; the CSV gets a `file_size_human` column beside
   `file_size_bytes`. Decimal units (1 GB = 1,000,000,000 bytes, as the macOS Finder shows them), not

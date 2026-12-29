@@ -198,3 +198,44 @@ class TestConfirmExamination:
         from acr.cli import confirm_examination
         def boom(_p): raise AssertionError("asked")
         assert confirm_examination(5, False, self.log, input_fn=boom, is_tty=False) is True
+
+
+class TestExclude:
+    def _tree(self, tmp_path):
+        for n in ("a_pm.mkv", "big_hd_pm.mkv", "b_pm.mkv", "sub/c_hd_pm.mkv"):
+            p = tmp_path / n
+            p.parent.mkdir(exist_ok=True)
+            p.write_bytes(b"x")
+        (tmp_path / "big_hd_pm.mkv.md5").write_text("0" * 32)
+        return tmp_path
+
+    def test_exact_name_is_set_aside_with_reason(self, tmp_path):
+        from acr.intake import discover, REASON_EXCLUDED
+        d = discover(self._tree(tmp_path), [".mkv"], exclude=["big_hd_pm.mkv"])
+        assert sorted(p.name for p in d.files) == ["a_pm.mkv", "b_pm.mkv", "c_hd_pm.mkv"]
+        assert (tmp_path / "big_hd_pm.mkv", REASON_EXCLUDED) in d.not_examined
+        assert d.unmatched_excludes == []
+
+    def test_wildcard_and_relative_path(self, tmp_path):
+        from acr.intake import discover
+        d = discover(self._tree(tmp_path), [".mkv"], exclude=["*_hd_pm.mkv"])
+        assert sorted(p.name for p in d.files) == ["a_pm.mkv", "b_pm.mkv"]
+        d = discover(tmp_path, [".mkv"], exclude=["sub/c_hd_pm.mkv"])
+        assert "c_hd_pm.mkv" not in [p.name for p in d.files]
+
+    def test_typo_is_reported(self, tmp_path):
+        from acr.intake import discover
+        d = discover(self._tree(tmp_path), [".mkv"], exclude=["nope.mkv", "a_pm.mkv"])
+        assert d.unmatched_excludes == ["nope.mkv"]
+        assert "a_pm.mkv" not in [p.name for p in d.files]
+
+    def test_sidecar_of_excluded_file_is_still_just_a_sidecar(self, tmp_path):
+        from acr.intake import discover, REASON_SIDECAR
+        d = discover(self._tree(tmp_path), [".mkv"], exclude=["big_hd_pm.mkv"])
+        assert any(why.startswith(REASON_SIDECAR) for p, why in d.not_examined if p.name.endswith(".md5"))
+
+    def test_single_file_input_can_be_excluded(self, tmp_path):
+        from acr.intake import discover
+        f = tmp_path / "x.mkv"; f.write_bytes(b"x")
+        d = discover(f, [".mkv"], exclude=["x.mkv"])
+        assert d.files == [] and len(d.not_examined) == 1

@@ -29,7 +29,7 @@ from acr.config import (
     VendorQCConfig,
 )
 from acr._version import __version__
-from acr.intake import REASON_SIDECAR, discover, write_not_examined
+from acr.intake import REASON_EXCLUDED, REASON_SIDECAR, discover, write_not_examined
 from acr.tools import checksums
 from acr.logs import setup_logging
 from acr.modes import accessioned_doc, vendor_qc
@@ -68,6 +68,12 @@ def add_shared_arguments(parser: argparse.ArgumentParser, default_extensions) ->
         "--no-inventory", dest="inventory", action="store_false",
         help="Skip the quick look at every file before examination starts (the table of what is in "
              "the collection and inventory.csv)",
+    )
+    parser.add_argument(
+        "--exclude", action="append", default=[], metavar="NAME",
+        help="Do not examine this file (a file name, or a wildcard pattern such as '*_hd_*.mkv'; "
+             "repeat the option for more). Excluded files are listed in not_examined.csv with the "
+             "reason; a name that matches nothing is reported as a warning",
     )
     parser.add_argument(
         "-y", "--yes", dest="assume_yes", action="store_true",
@@ -140,7 +146,7 @@ def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]
         origin=args.origin or ("vendor" if args.command == "vendor-qc" else None),
         checksum_check=args.checksum_check, require_sidecars=args.require_sidecars,
         sidecar_extension=args.sidecar_extension,
-        inventory=args.inventory, assume_yes=args.assume_yes,
+        inventory=args.inventory, assume_yes=args.assume_yes, exclude=args.exclude,
     )
 
 
@@ -167,19 +173,27 @@ def _discover_and_report(input_path: Path, batch: BatchConfig, log) -> list[Path
     """Find the files to examine; list every file passed over in not_examined.csv."""
     try:
         found = discover(input_path, batch.extensions, exclude_dir=batch.report_dir,
-                         sidecar_extension=batch.sidecar_extension)
+                         sidecar_extension=batch.sidecar_extension, exclude=batch.exclude)
     except ValueError as e:
         sys.exit(f"ERROR: {e}")
     if found.not_examined:
         path = batch.report_dir / "not_examined.csv"
         write_not_examined(found.not_examined, path)
         sidecars = [p for p, why in found.not_examined if why.startswith(REASON_SIDECAR)]
-        others = len(found.not_examined) - len(sidecars)
+        operator = [p for p, why in found.not_examined if why == REASON_EXCLUDED]
+        others = len(found.not_examined) - len(sidecars) - len(operator)
+        if operator:
+            log.warning(f"{len(operator)} file(s) set aside by --exclude and NOT examined: "
+                        + ", ".join(p.name for p in operator[:10])
+                        + (f" ... and {len(operator) - 10} more" if len(operator) > 10 else "")
+                        + f" — listed in {path}")
         if others:
             log.warning(f"{others} file(s) were NOT examined (wrong extension, or system files) — "
                         f"listed in {path}")
         if sidecars:
             log.info(f"{len(sidecars)} checksum sidecar file(s) set aside (each is used to verify its file)")
+    for pat in found.unmatched_excludes:
+        log.warning(f"--exclude {pat!r} matched no file; check the spelling")
     if batch.checksum_check:
         _report_missing_sidecars(found.files, batch, log)
     if batch.inventory and found.files:
