@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from acr import deps, preflight
+from acr.banner import print_banner
 from acr.batch import run_batch
 from acr.config import (
     DEFAULT_MEDIACONCH_DIR,
@@ -345,6 +346,7 @@ def main() -> None:
         print(f"note: '{LEGACY_MODE_NAME}' is the old name of 'accessioned-doc'; "
               "running accessioned-doc.", file=sys.stderr)
         args.command = "accessioned-doc"
+    print_banner()
     sys.exit(args.func(args))
 
 

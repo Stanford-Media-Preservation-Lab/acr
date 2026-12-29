@@ -51,6 +51,11 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Startup banner (`md5-sidecars`, 2026-12-29).** Same form as vdg (read from its source):
+  `Stanford Media Preservation Lab` / `Accession Condition Report, v0.4.0, December 2026` / `----` /
+  `----`, colored only on a terminal. Printed at the start of every command (not for `-h` or
+  `--version`) and written at the top of each log file. `acr/banner.py`; the month and year are
+  `__release_date__` in `_version.py` and must be updated with each release.
 - **Progress bar shows the running file (`md5-sidecars`, 2026-12-28).** The tqdm bar only moved when
   a whole file finished, so with `--workers 1` on 25-minute files it sat at 0% and looked frozen.
   Workers now keep a small status file (file name, start time, last finished check) in a temp folder;
@@ -410,6 +415,15 @@ free. Worth revisiting whether `vendor-qc` should default this on too, or
 whether MediaConch + the crosscheck layer are judged sufficient there and
 the full decode stays accessioned-doc's job. Not changed yet — flag to Michael
 next time this comes up.
+
+### Michael's longer-term wishes (2026-12-29)
+
+- A basic **GUI** for acr: files identified, what is happening during processing, general status
+  during a run, and a summary report at the end. Motivation: hourly staff may join this year and may
+  not be comfortable in a terminal. Not started; the terminal output is a work in progress and its
+  look is to be sorted out later, so avoid over-investing in it.
+- Progress inside a long check (for example a percentage during the strict decode, from ffmpeg's
+  own progress output). The bar currently shows the file, its clock and the last finished check.
 
 ### Everything else
 
