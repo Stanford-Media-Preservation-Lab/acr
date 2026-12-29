@@ -152,3 +152,12 @@ class TestLayout:
             raise RuntimeError("line one\nline two   spaced")
         monkeypatch.setattr(inv.ffprobe, "probe_file", boom)
         assert inv.scan_file(f).note == "line one line two spaced"
+
+
+class TestScanTime:
+    def test_formats(self):
+        from acr.inventory import format_scan_time
+        assert format_scan_time(0.42) == "0.4 s"
+        assert format_scan_time(4.2) == "4 s"
+        assert format_scan_time(65) == "1 min 05 s"
+        assert format_scan_time(600) == "10 min 00 s"

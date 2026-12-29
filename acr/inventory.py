@@ -228,3 +228,13 @@ def write_inventory_csv(rows: list[InventoryRow], path: Path) -> None:
                 "audio_channels": r.audio_channels or "", "audio_sample_rate": r.audio_sample_rate or "",
                 "video_streams": r.video_streams, "audio_streams": r.audio_streams, "note": r.note,
             })
+
+
+def format_scan_time(seconds: float) -> str:
+    """'0.4 s', '4 s', '1 min 05 s': how long the inventory scan took."""
+    if seconds < 1:
+        return f"{seconds:.1f} s"
+    if seconds < 60:
+        return f"{seconds:.0f} s"
+    minutes, secs = divmod(int(round(seconds)), 60)
+    return f"{minutes} min {secs:02d} s"

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+import time
 from typing import Optional
 from datetime import datetime
 from pathlib import Path
@@ -184,13 +185,17 @@ def _discover_and_report(input_path: Path, batch: BatchConfig, log) -> list[Path
 def _print_inventory(files: list[Path], batch: BatchConfig, log) -> None:
     """Before any examination: what kinds of files are in this collection."""
     print(f"Reading basic attributes of {len(files)} file(s)...", flush=True)
+    started = time.monotonic()
     rows = inventory_mod.scan_files(files, batch.workers)
+    elapsed = time.monotonic() - started
     csv_path = batch.report_dir / "inventory.csv"
     inventory_mod.write_inventory_csv(rows, csv_path)
     text = inventory_mod.format_inventory(rows, csv_path)
-    print("\n" + text + "\n", flush=True)
+    took = f"Read basic attributes of {len(rows)} file(s) in {inventory_mod.format_scan_time(elapsed)}"
+    print("\n" + text + "\n" + took + "\n", flush=True)
     for line in text.splitlines():
         log.debug(line)  # into the log file, not the terminal
+    log.info(took)
     unreadable = sum(1 for r in rows if not r.readable)
     if unreadable:
         log.warning(f"{unreadable} file(s) could not be read by ffprobe — see {csv_path}")

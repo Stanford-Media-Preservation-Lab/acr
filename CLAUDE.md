@@ -61,7 +61,7 @@ real local files (see "Verification done so far" below).
   it. Scan threads: `--workers` if given, else capped at 32 (`INVENTORY_MAX_THREADS`) because each ffprobe
   holds open pipes and macOS allows 256 open files by default; that is an OS safety limit, not a speed
   setting, so it does not conflict with the no-hardcoded-parallelism rule. Each file is probed again
-  when examined; reuse the scan result if that ever matters. Not yet run on a real collection.
+  when examined; the scan time is printed after the summary so we can decide from real numbers whether to reuse the scan result (it would mean keeping ffprobe's stderr, passing the result to the workers, and re-probing unreadable files). Not yet run on a real collection.
 - **Human-readable file size (`md5-sidecars`, 2026-12-29).** JSON gets `file_size_human` (e.g.
   `"403.75 MB"`) beside the exact `file_size` in bytes; the CSV gets a `file_size_human` column beside
   `file_size_bytes`. Decimal units (1 GB = 1,000,000,000 bytes, as the macOS Finder shows them), not
