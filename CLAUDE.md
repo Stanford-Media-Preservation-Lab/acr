@@ -292,6 +292,13 @@ the FAIL paths):
 
 ## Key design decisions
 
+- **Thoroughness over speed (Michael, 2026-12-29).** Run time is not a priority: the cleaner technical
+  metadata that reaches the repository is worth whatever a full `--full` run costs. Do not trade a check's
+  completeness or independence for speed (for example, reusing the inventory's ffprobe result in the
+  examination would save seconds per file at the price of staleness and coupling, so it stays unbuilt unless
+  the printed scan time shows a real problem). Reliability problems caused by speed, such as the
+  contention timeouts with many workers, are fixed by running less in parallel, not by weakening checks.
+
 - **One place for the version: `acr/_version.py`.** It has no imports so
   setuptools can read it statically; everything else imports from it. This
   matters because each report is stamped with the tool version, and a report
