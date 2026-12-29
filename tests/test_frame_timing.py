@@ -66,3 +66,30 @@ class TestClassifyFrameTiming:
             durations[i] = DOUBLE
         stats = classify_frame_timing(durations)
         assert len(stats.anomalous_positions) <= 50
+
+
+class TestTrimPointUsesTimestamps:
+    """Matroska durations are whole milliseconds, so summing them drifts (R-BAVC file: reported 1406.658 s
+    for a frame that sits at 1422.314 s). The timestamp is the position."""
+
+    def _mkv_like(self, n=3000):
+        frames = [i * 1001 / 30000 for i in range(n)]          # true timestamps
+        durations = [0.033] * (n - 1) + [0.067]                 # ms-rounded, last one doubled
+        return frames, durations
+
+    def test_trim_point_comes_from_the_timestamp_not_the_duration_sum(self):
+        pts, durations = self._mkv_like()
+        stats = classify_frame_timing(durations, pts=pts)
+        assert stats.classification == "SPIN_DOWN"
+        assert abs(stats.trim_duration_s - (pts[-1] - pts[0])) < 1e-9
+        assert stats.trim_duration_s > sum(durations[:-1]) + 0.5   # the sum under-reports
+
+    def test_without_timestamps_the_old_sum_is_used(self):
+        _, durations = self._mkv_like()
+        stats = classify_frame_timing(durations)
+        assert abs(stats.trim_duration_s - sum(durations[:-1])) < 1e-9
+
+    def test_mismatched_lengths_fall_back_to_the_sum(self):
+        pts, durations = self._mkv_like()
+        stats = classify_frame_timing(durations, pts=pts[:-5])
+        assert abs(stats.trim_duration_s - sum(durations[:-1])) < 1e-9

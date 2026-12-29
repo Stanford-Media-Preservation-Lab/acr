@@ -100,8 +100,8 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
 
     if config.batch.full:
         try:
-            durations = ffprobe.get_packet_durations(path)
-            stats = classify_frame_timing(durations)
+            pts, durations = ffprobe.get_video_packet_timing(path)
+            stats = classify_frame_timing(durations, pts=pts)
             report.frame_stats = stats
             report.add_all(_interpret_frame_stats(stats))
         except ToolFailure:

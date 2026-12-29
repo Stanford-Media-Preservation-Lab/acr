@@ -51,6 +51,14 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Wrong trim point on Matroska (fixed on `md5-sidecars`, 2026-12-28).** `trim_duration_s` was the
+  sum of per-frame durations before the first anomalous frame. Matroska stores durations rounded to
+  whole milliseconds (0.033 s for 0.033367 s), so over ~42,600 frames the sum fell ~16 s short:
+  a BAVC file reported 1406.658 s for a frame whose timestamp is 1422.314 s, and following that
+  trim point would have cut ~16 s of real video. It now uses the packet timestamp
+  (`get_video_packet_timing`, `classify_frame_timing(..., pts=)`), falling back to the sum only
+  without timestamps. QuickTime durations are exact, which is why the v210 work never showed it.
+  The VFR_TAIL_ARTIFACT WARN itself on that file is one final frame of 0.067 s against 0.033 s.
 - **Bundled profiles were not installed (fixed on `md5-sidecars`, 2026-12-28).** Defaults were
   `./profiles` and `./MediaConch` relative to the current folder and not in the package, so
   `acr vendor-qc --profile ffv1_mkv_ntsc` failed anywhere but the repo folder. Both folders moved to

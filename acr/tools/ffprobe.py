@@ -76,6 +76,39 @@ def get_packet_durations(path: Path) -> list[float]:
     return durations
 
 
+def get_video_packet_timing(path: Path) -> tuple[list[float], list[float]]:
+    """(pts_times, durations) for the video packets that have both, in file order, so the
+    two lists line up index for index. Matroska stores each duration rounded to a whole
+    millisecond, so the durations cannot be added up to find a position in the file; the
+    timestamps can."""
+    cmd = [
+        "ffprobe", "-v", "error",
+        "-select_streams", "v:0",
+        "-show_entries", "packet=pts_time,duration_time",
+        "-print_format", "json",
+        str(path),
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_PACKETS)
+    raise_for_tool_failure("ffprobe", r.returncode, r.stderr)
+    if r.returncode != 0:
+        raise RuntimeError(f"ffprobe packet timing returned {r.returncode}: {r.stderr.strip()[:400]}")
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"ffprobe packet JSON parse error: {e}")
+    pts: list[float] = []
+    durations: list[float] = []
+    for pkt in data.get("packets", []):
+        try:
+            p = float(pkt.get("pts_time"))
+            d = float(pkt.get("duration_time"))
+        except (TypeError, ValueError):
+            continue
+        pts.append(p)
+        durations.append(d)
+    return pts, durations
+
+
 def get_audio_packet_timing(path: Path, audio_index: int) -> list[tuple[float, Optional[float]]]:
     """(pts_time, duration_time) per packet of audio stream a:<audio_index>, in file order.
 

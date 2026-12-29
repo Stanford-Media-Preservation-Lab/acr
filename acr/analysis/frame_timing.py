@@ -50,8 +50,14 @@ def _detect_timebase_rounding(rounded: list[float], anomalous_count: int) -> boo
     return diff < 0.001
 
 
-def classify_frame_timing(durations: list[float], thresholds: Optional[dict] = None) -> Optional[FrameStats]:
+def classify_frame_timing(durations: list[float], thresholds: Optional[dict] = None,
+                          pts: Optional[list[float]] = None) -> Optional[FrameStats]:
     """Classify a list of per-frame packet durations (seconds) into the VFR taxonomy.
+
+    pts, when given, is each packet's timestamp (same length and order as durations). It
+    is used to place the trim point; without it the point is the sum of the durations, which
+    is only exact when durations are exact (QuickTime), not when they are rounded to whole
+    milliseconds (Matroska).
 
     Returns None if durations is empty (caller should treat that as its own
     SKIP/WARN condition — e.g. "no video packet durations returned").
@@ -87,7 +93,10 @@ def classify_frame_timing(durations: list[float], thresholds: Optional[dict] = N
     trim_duration_s: Optional[float] = None
     if classification == "SPIN_DOWN" and anomalous_positions:
         first_bad_idx = anomalous_positions[0][0]
-        trim_duration_s = sum(durations[:first_bad_idx])
+        if pts is not None and len(pts) == len(durations):
+            trim_duration_s = pts[first_bad_idx] - pts[0]
+        else:
+            trim_duration_s = sum(durations[:first_bad_idx])
 
     return FrameStats(
         total_frames=total,

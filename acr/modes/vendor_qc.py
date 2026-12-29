@@ -289,12 +289,12 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
 
     if config.batch.full:
         try:
-            durations = ffprobe.get_packet_durations(path)
+            pts, durations = ffprobe.get_video_packet_timing(path)
             stats = classify_frame_timing(durations, {
                 "spin_down_zone": thresholds.get("spin_down_zone", 0.97),
                 "frame_anomaly_low_ratio": thresholds.get("frame_anomaly_low_ratio", 0.5),
                 "frame_anomaly_high_ratio": thresholds.get("frame_anomaly_high_ratio", 1.5),
-            })
+            }, pts=pts)
             report.frame_stats = stats
             report.add_all(_interpret_frame_stats(stats, thresholds))
         except ToolFailure:
