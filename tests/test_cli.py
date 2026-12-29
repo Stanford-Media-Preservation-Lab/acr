@@ -8,6 +8,7 @@ the subprocess-launching orchestration paths.
 
 from pathlib import Path
 
+from acr.config import DEFAULT_PROFILES_DIR, DEFAULT_MEDIACONCH_DIR
 from acr.cli import ACCESSIONED_DOC_EPILOG, VENDOR_QC_EPILOG, build_arg_parser
 
 
@@ -36,8 +37,8 @@ class TestVendorQcArgParsing:
         assert args.profile == "v210_quad_ntsc"
         assert args.input == Path("input_dir")
         assert args.extensions is None  # resolved from profile at run time
-        assert args.profiles_dir == Path("./profiles")
-        assert args.mediaconch_dir == Path("./MediaConch")
+        assert args.profiles_dir == DEFAULT_PROFILES_DIR
+        assert args.mediaconch_dir == DEFAULT_MEDIACONCH_DIR
         assert args.strict_decode_check is False
         assert args.resume is True
         assert args.full is False
@@ -148,3 +149,16 @@ class TestOrigin:
         from acr import cli
         a = self._args("vendor-qc", "in", "--profile", "x")
         assert cli._build_batch_config(a, [".mov"]).origin == "vendor"
+
+
+class TestBundledData:
+    def test_profiles_and_policies_are_found_from_any_working_directory(self, tmp_path, monkeypatch):
+        from acr.policy import load_profile
+        monkeypatch.chdir(tmp_path)
+        for name in ("v210_quad_ntsc", "ffv1_mkv_ntsc", "ffv1_mkv_pal"):
+            p = load_profile(name, DEFAULT_PROFILES_DIR, DEFAULT_MEDIACONCH_DIR)
+            assert p.mediaconch_policy.is_file()
+
+    def test_data_files_are_declared_as_package_data(self):
+        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+        assert "data/profiles/*.toml" in text and "data/MediaConch/*.xml" in text

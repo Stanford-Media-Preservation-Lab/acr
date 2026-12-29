@@ -18,8 +18,8 @@ acr/
 │   ├── analysis/                      # crosscheck, frame timing, pattern registry
 │   ├── modes/                          # vendor_qc.py, accessioned_doc.py orchestration
 │   └── report/                          # schema, CSV, JSON writer
-├── profiles/                # bundled policy profile TOML files
-├── MediaConch/               # MediaConch policy XML files (referenced by profiles)
+├── (acr/data/profiles/      # bundled policy profile TOML files, installed with acr)
+├── (acr/data/MediaConch/    # MediaConch policy XML files (referenced by profiles))
 └── tests/
 ```
 

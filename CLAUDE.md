@@ -51,6 +51,11 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Bundled profiles were not installed (fixed on `md5-sidecars`, 2026-12-28).** Defaults were
+  `./profiles` and `./MediaConch` relative to the current folder and not in the package, so
+  `acr vendor-qc --profile ffv1_mkv_ntsc` failed anywhere but the repo folder. Both folders moved to
+  `acr/data/` and are declared as package data; `DEFAULT_PROFILES_DIR`/`DEFAULT_MEDIACONCH_DIR`
+  in `config.py`. Found on the first real BAVC run; vendor-qc had never been run from outside the repo.
 - **Checksum sidecars / chain of custody (branch `md5-sidecars`, 2026-12-28).** Michael:
   sidecars must be present and verified so the file acr examines is the file that is in SDR. The
   BAVC delivery has `<name>_pm.mkv` + `<name>_pm.mkv.md5`, written by the vendor (not vrecord).

@@ -7,6 +7,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+# Policy profiles and MediaConch policies are installed with the package, so they are found
+# no matter which folder acr is run from.
+DATA_DIR = Path(__file__).resolve().parent / "data"
+DEFAULT_PROFILES_DIR = DATA_DIR / "profiles"
+DEFAULT_MEDIACONCH_DIR = DATA_DIR / "MediaConch"
+
 
 
 # Where a file came from. The labels are meant to be easy to change (Emma/Geoff/the

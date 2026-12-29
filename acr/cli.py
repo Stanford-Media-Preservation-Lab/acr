@@ -18,6 +18,8 @@ from pathlib import Path
 from acr import deps, preflight
 from acr.batch import run_batch
 from acr.config import (
+    DEFAULT_MEDIACONCH_DIR,
+    DEFAULT_PROFILES_DIR,
     ORIGIN_CHOICES,
     BatchConfig,
     AccessionedDocConfig,
@@ -86,8 +88,10 @@ def add_vendor_qc_arguments(parser: argparse.ArgumentParser) -> None:
     add_shared_arguments(parser, default_extensions=None)  # resolved from the profile if not given
     parser.add_argument("--profile", required=True, metavar="NAME_OR_PATH",
         help="Bundled profile name (looked up in --profiles-dir) or a path to a standalone .toml file")
-    parser.add_argument("--profiles-dir", type=Path, default=Path("./profiles"), metavar="DIR")
-    parser.add_argument("--mediaconch-dir", type=Path, default=Path("./MediaConch"), metavar="DIR")
+    parser.add_argument("--profiles-dir", type=Path, default=DEFAULT_PROFILES_DIR, metavar="DIR",
+                        help="Folder of policy profiles (default: the ones installed with acr)")
+    parser.add_argument("--mediaconch-dir", type=Path, default=DEFAULT_MEDIACONCH_DIR, metavar="DIR",
+                        help="Folder of MediaConch policy files (default: the ones installed with acr)")
     parser.add_argument(
         "--strict-decode-check", action="store_true", default=False,
         help=(
@@ -185,7 +189,7 @@ def _report_missing_sidecars(files: list[Path], batch: BatchConfig, log) -> None
               file=sys.stderr)
         sys.exit(EXIT_MISSING_SIDECARS)
     log.warning(f"{len(missing)} of {len(files)} file(s) have no {batch.sidecar_extension} checksum "
-                f"sidecar — listed in {path}; each will be reported without a checksum to verify against")
+                f"sidecar — listed in {path}; each will be reported as FAILED (no checksum to verify against); generate sidecars with checksum-tools and run again")
 
 
 def run_vendor_qc(args: argparse.Namespace) -> int:
@@ -272,8 +276,8 @@ VENDOR_QC_EPILOG = """\
 Runs the shared cross-tool integrity engine (MediaInfo/ffprobe/MediaTrace/
 ExifTool) plus a MediaConch policy check and the full VFR taxonomy
 (timescale rounding / VTR spin-down / genuine dropped frames) against a
-named policy profile. Profiles live in --profiles-dir (default ./profiles)
-as TOML files; see profiles/v210_quad_ntsc.toml for the bundled reference
+named policy profile. Profiles live in --profiles-dir (default: the profiles installed with acr)
+as TOML files; see acr/data/profiles/v210_quad_ntsc.toml for the bundled reference
 profile.
 
 Example:
