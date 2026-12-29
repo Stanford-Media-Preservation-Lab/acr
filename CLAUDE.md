@@ -51,6 +51,19 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Checksum sidecars / chain of custody (branch `md5-sidecars`, 2026-12-28).** Michael:
+  sidecars must be present and verified so the file acr examines is the file that is in SDR. The
+  BAVC delivery has `<name>_pm.mkv` + `<name>_pm.mkv.md5`, written by the vendor (not vrecord).
+  acr calls the lab's `checksum-tools` CLI (required tool, in pre-flight and `acr check-tools`;
+  installed with system pip on workstations, so not importable from acr's pipx venv) instead of
+  hashing itself. `checksum_sidecar` check in both modes: mismatch = FAIL; missing = FAIL in
+  vendor-qc, WARN in accessioned-doc (my recommendation, not yet confirmed by Michael);
+  unreadable sidecar = WARN. checksum-tools exits 0 when there is no sidecar, so the printed text
+  decides, and it is run with `-c /nonexistent` to ignore `~/.checksum-tools`. Files without
+  sidecars are listed up front (`missing_checksums.csv`); `--require-sidecars` exits 4;
+  `--no-checksum-check` and `--sidecar-extension` exist. `.md5` files next to their file are set
+  aside in `not_examined.csv` ("checksum sidecar for ..."), which settles part of the open
+  sidecar design question.
 - **Matroska stream durations (merged 2026-12-28).** ffprobe gives MKV
   streams no `duration`, only a `DURATION` text tag, so `av_duration_sync` and
   `frame_count_vs_duration` silently SKIPped on every MKV and R10 read CLEAN with its audio/video

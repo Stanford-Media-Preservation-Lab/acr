@@ -28,6 +28,11 @@ sudo apt install -y ffmpeg mediaconch mediainfo libimage-exiftool-perl
 
 MediaTrace has no standalone binary — it's provided by `mediaconch --Mediatrace`.
 
+Also install the lab's **checksum-tools**
+(<https://github.com/Stanford-Media-Preservation-Lab/checksum-tools>): acr uses it to verify each file
+against its checksum sidecar, and stops with a clear message if it is missing. Check with
+`checksum-tools --version` and `acr check-tools`.
+
 Verify:
 
 ```bash
