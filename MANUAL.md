@@ -80,6 +80,8 @@ acr accessioned-doc [options] INPUT
 
 By default **every file** under the input folder is examined, whatever its extension (donor material is heterogeneous, and a file with no extension or an unexpected one must not be missed). Only operating-system housekeeping files (`.DS_Store`, `._*` AppleDouble files, `Thumbs.db`, `.Spotlight-V100`, and similar) are set aside. A file that is not media at all (a `.txt` or `.xml` sidecar) is probed like any other and reported as an ffprobe failure. Pass `--extensions` to restrict the scan; vendor-qc's default list comes from the profile.
 
+**Inventory:** before any file is examined, acr reads the basic attributes of every file (one ffprobe call each, headers only, nothing is decoded) and shows what is in the collection: a table of the files (up to 50 files) and, always, a "KINDS OF FILES" summary grouped by container, video and audio attributes, with the files ffprobe could not read named. The details for every file are written to `<report-dir>/inventory.csv` (size in bytes and in KB/MB/GB, container, duration, video codec, dimensions, frame rate, audio codec, channels, sample rate). `--no-inventory` skips it.
+
 **Files not examined:** every file a directory scan passes over (wrong extension, or system file) is listed with the reason in `<report-dir>/not_examined.csv`, and the log gives the count. The report folder itself is never scanned.
 
 ### `acr check-tools`

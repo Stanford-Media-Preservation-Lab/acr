@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from acr import deps, preflight
+from acr import inventory as inventory_mod
 from acr.banner import print_banner
 from acr.batch import run_batch
 from acr.config import (
@@ -62,6 +63,11 @@ def add_shared_arguments(parser: argparse.ArgumentParser, default_extensions) ->
     resume_group.add_argument("--resume", dest="resume", action="store_true", default=True,
         help="Skip files with an existing, non-TOOL_FAILURE JSON report (default: on)")
     resume_group.add_argument("--no-resume", dest="resume", action="store_false")
+    parser.add_argument(
+        "--no-inventory", dest="inventory", action="store_false",
+        help="Skip the quick look at every file before examination starts (the table of what is in "
+             "the collection and inventory.csv)",
+    )
     parser.add_argument(
         "--no-checksum-check", dest="checksum_check", action="store_false",
         help="Do not verify files against checksum sidecars (by default each file is checked "
@@ -128,6 +134,7 @@ def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]
         origin=args.origin or ("vendor" if args.command == "vendor-qc" else None),
         checksum_check=args.checksum_check, require_sidecars=args.require_sidecars,
         sidecar_extension=args.sidecar_extension,
+        inventory=args.inventory,
     )
 
 
@@ -169,7 +176,24 @@ def _discover_and_report(input_path: Path, batch: BatchConfig, log) -> list[Path
             log.info(f"{len(sidecars)} checksum sidecar file(s) set aside (each is used to verify its file)")
     if batch.checksum_check:
         _report_missing_sidecars(found.files, batch, log)
+    if batch.inventory and found.files:
+        _print_inventory(found.files, batch, log)
     return found.files
+
+
+def _print_inventory(files: list[Path], batch: BatchConfig, log) -> None:
+    """Before any examination: what kinds of files are in this collection."""
+    print(f"Reading basic attributes of {len(files)} file(s)...", flush=True)
+    rows = inventory_mod.scan_files(files, batch.workers)
+    csv_path = batch.report_dir / "inventory.csv"
+    inventory_mod.write_inventory_csv(rows, csv_path)
+    text = inventory_mod.format_inventory(rows, csv_path)
+    print("\n" + text + "\n", flush=True)
+    for line in text.splitlines():
+        log.debug(line)  # into the log file, not the terminal
+    unreadable = sum(1 for r in rows if not r.readable)
+    if unreadable:
+        log.warning(f"{unreadable} file(s) could not be read by ffprobe — see {csv_path}")
 
 
 def _report_missing_sidecars(files: list[Path], batch: BatchConfig, log) -> None:

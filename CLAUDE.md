@@ -51,6 +51,17 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Inventory before examination (`md5-sidecars`, 2026-12-29).** Michael wants technicians with a large
+  mixed folder to see "what kinds of files do we have?" right after starting a run. `acr/inventory.py`
+  runs one ffprobe per file (headers only) after discovery and before any check, writes
+  `<report-dir>/inventory.csv` (size in bytes and human, container, duration, video/audio attributes,
+  unreadable files flagged with the ffprobe message on one line), prints a vdg-style FILES FOUND table
+  for up to 50 files (`INVENTORY_TABLE_MAX_FILES`, Michael's choice), and always prints KINDS OF FILES
+  (grouped by container, video, audio; biggest first; unreadable files named). `--no-inventory` skips
+  it. Scan threads: `--workers` if given, else capped at 32 (`INVENTORY_MAX_THREADS`) because each ffprobe
+  holds open pipes and macOS allows 256 open files by default; that is an OS safety limit, not a speed
+  setting, so it does not conflict with the no-hardcoded-parallelism rule. Each file is probed again
+  when examined; reuse the scan result if that ever matters. Not yet run on a real collection.
 - **Human-readable file size (`md5-sidecars`, 2026-12-29).** JSON gets `file_size_human` (e.g.
   `"403.75 MB"`) beside the exact `file_size` in bytes; the CSV gets a `file_size_human` column beside
   `file_size_bytes`. Decimal units (1 GB = 1,000,000,000 bytes, as the macOS Finder shows them), not
