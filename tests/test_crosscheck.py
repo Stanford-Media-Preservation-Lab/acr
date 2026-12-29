@@ -117,8 +117,8 @@ class TestCheckAvDurationSync:
 
     def test_beyond_threshold_warns_with_pattern(self):
         probe = {"streams": [
-            {"codec_type": "video", "duration": "10.0"},
-            {"codec_type": "audio", "duration": "5.0"},
+            {"codec_type": "video", "duration": "100.0"},
+            {"codec_type": "audio", "duration": "95.0"},
         ]}
         results = check_av_duration_sync(probe, threshold_s=1.0)
         assert results[0].status == "WARN"
@@ -285,3 +285,98 @@ class TestExtensionTable:
     def test_unknown_extension_falls_back_to_token_match(self):
         assert self._status("a.xyz", "xyz") == "PASS"
         assert self._status("a.xyz", "mov,mp4") == "WARN"
+
+
+class TestMatroskaStreamDurations:
+    """MKV streams carry a DURATION tag instead of a duration field (R10)."""
+
+    def _mkv(self, v_tag, a_tag, frames=None, fps="25/1"):
+        v = {"codec_type": "video", "r_frame_rate": fps, "tags": {"DURATION": v_tag}}
+        if frames is not None:
+            v["tags"]["NUMBER_OF_FRAMES"] = str(frames)
+        a = {"codec_type": "audio", "tags": {"DURATION": a_tag}}
+        return {"streams": [v, a]}
+
+    def test_tag_text_is_parsed_to_seconds(self):
+        from acr.analysis.crosscheck import parse_tag_duration
+        assert parse_tag_duration("00:01:02.500000000") == 62.5
+        assert parse_tag_duration("01:00:00.000000000") == 3600.0
+        assert parse_tag_duration("garbage") is None and parse_tag_duration(None) is None
+
+    def test_tag_name_is_case_insensitive(self):
+        from acr.analysis.crosscheck import stream_duration
+        assert stream_duration({"tags": {"duration": "00:00:03.000000000"}}) == 3.0
+
+    def test_real_duration_field_wins_over_the_tag(self):
+        from acr.analysis.crosscheck import stream_duration
+        assert stream_duration({"duration": "5.0", "tags": {"DURATION": "00:00:09.0"}}) == 5.0
+
+    def test_matching_mkv_durations_pass_instead_of_skipping(self):
+        (r,) = check_av_duration_sync(self._mkv("00:00:10.000000000", "00:00:10.020000000"))
+        assert r.status == "PASS"
+
+    def test_mkv_audio_shorter_than_video_names_the_shorter_stream(self):
+        (r,) = check_av_duration_sync(self._mkv("00:01:40.000000000", "00:01:35.000000000"))
+        assert r.status == "WARN" and r.pattern_id == "STREAM_DURATION_MISMATCH"
+        assert "audio ends first" in r.detail and "video 100.000s, audio 95.000s" in r.detail
+
+    def test_message_names_the_shorter_stream_when_video_ends_first(self):
+        # R10: video 56.556 s, audio 113.113 s
+        (r,) = check_av_duration_sync(self._mkv("00:00:56.556000000", "00:01:53.113000000"))
+        assert "video ends first" in r.detail and "video 56.556s, audio 113.113s" in r.detail
+
+    def test_still_skips_when_no_duration_anywhere(self):
+        probe = {"streams": [{"codec_type": "video"}, {"codec_type": "audio"}]}
+        assert check_av_duration_sync(probe)[0].status == "SKIP"
+
+    def test_frame_count_uses_the_number_of_frames_tag(self):
+        (r,) = check_frame_count_vs_duration(self._mkv("00:00:10.000000000", "00:00:10.0", frames=250))
+        assert r.status == "PASS"
+        (r,) = check_frame_count_vs_duration(self._mkv("00:00:10.000000000", "00:00:10.0", frames=300))
+        assert r.status == "WARN"
+
+
+class TestLargeDurationMismatchFails:
+    def _probe(self, v, a):
+        return {"streams": [
+            {"codec_type": "video", "tags": {"DURATION": v}},
+            {"codec_type": "audio", "tags": {"DURATION": a}},
+        ]}
+
+    def test_small_mismatch_is_still_a_warn(self):
+        (r,) = check_av_duration_sync(self._probe("00:10:00.0", "00:09:57.0"))
+        assert r.status == "WARN"
+
+    def test_mismatch_over_ten_percent_is_a_fail(self):
+        # R10: video 56.556 s, audio 113.113 s
+        (r,) = check_av_duration_sync(self._probe("00:00:56.556", "00:01:53.113"))
+        assert r.status == "FAIL" and r.pattern_id == "STREAM_DURATION_MISMATCH"
+
+    def test_exactly_ten_percent_is_not_yet_a_fail(self):
+        (r,) = check_av_duration_sync(self._probe("00:01:30.0", "00:01:40.0"))
+        assert r.status == "WARN"
+
+
+class TestDeclaredFrameRate:
+    def _probe(self, avg, r="30000/1001"):
+        return {"streams": [{"codec_type": "video", "avg_frame_rate": avg, "r_frame_rate": r}]}
+
+    def test_normal_rates_pass(self):
+        from acr.analysis.crosscheck import check_declared_frame_rate
+        for avg in ("30000/1001", "25/1", "24000/1001", "60/1", "50/1"):
+            assert check_declared_frame_rate(self._probe(avg))[0].status == "PASS", avg
+
+    def test_r10_rate_is_flagged(self):
+        from acr.analysis.crosscheck import check_declared_frame_rate
+        (r,) = check_declared_frame_rate(self._probe("30000/1"))
+        assert r.status == "WARN" and r.pattern_id == "IMPLAUSIBLE_FRAME_RATE" and "30000/1" in r.detail
+
+    def test_a_high_r_frame_rate_alone_is_not_flagged(self):
+        """Variable-rate files read r_frame_rate 1000/1 or 90000/1 from the timebase."""
+        from acr.analysis.crosscheck import check_declared_frame_rate
+        assert check_declared_frame_rate(self._probe("30/1", r="90000/1"))[0].status == "PASS"
+
+    def test_missing_or_zero_rate_is_a_skip(self):
+        from acr.analysis.crosscheck import check_declared_frame_rate
+        assert check_declared_frame_rate(self._probe("0/0"))[0].status == "SKIP"
+        assert check_declared_frame_rate({"streams": [{"codec_type": "audio"}]})[0].status == "SKIP"

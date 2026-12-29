@@ -35,6 +35,15 @@ EDIT_LIST_KEYFRAME_PHRASES = (
 
 # One-frame difference between nb_frames and duration x fps is normal rounding at the
 # end of a file; more than this is a finding.
+# A stream that ends well before the other is a different kind of problem from a small
+# offset: when the difference is more than this share of the longer stream, the check FAILs
+# (R10: video 56.6 s, audio 113.1 s, half the picture missing).
+AV_DURATION_FAIL_RATIO = 0.10
+
+# No real video is faster than this. ffprobe's avg_frame_rate comes from the file's own
+# timing, so a value above it means the metadata is wrong (R10 reported 30000/1).
+MAX_PLAUSIBLE_FPS = 240.0
+
 FRAME_COUNT_TOLERANCE = 1
 
 # File extension -> the ffprobe format_name tokens that count as a match. ffprobe names a
@@ -217,6 +226,48 @@ def check_stream_inventory(probe: dict) -> list[CheckResult]:
     return results
 
 
+def _tag(stream: dict, name: str):
+    """A stream tag by name, ignoring case (Matroska writers disagree: DURATION, duration)."""
+    for key, value in (stream.get("tags") or {}).items():
+        if key.upper() == name:
+            return value
+    return None
+
+
+def parse_tag_duration(text) -> Optional[float]:
+    """'00:12:34.567000000' -> seconds. Matroska stores per-stream durations as text tags."""
+    if not isinstance(text, str):
+        return None
+    parts = text.strip().split(":")
+    try:
+        if len(parts) == 3:
+            return int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+        return float(text)
+    except ValueError:
+        return None
+
+
+def stream_duration(stream: dict) -> Optional[float]:
+    """The stream's duration in seconds.
+
+    ffprobe's own `duration` when it has one. Matroska streams have none (the container
+    keeps one duration for the whole segment), only a `DURATION` tag the muxer wrote at
+    the end, so the audio/video comparison silently skipped on every MKV (R10, 2026-12-28).
+    """
+    value = to_float(stream.get("duration"))
+    if value is not None:
+        return value
+    return parse_tag_duration(_tag(stream, "DURATION"))
+
+
+def stream_frame_count(stream: dict) -> Optional[int]:
+    """nb_frames, or the NUMBER_OF_FRAMES tag some Matroska muxers (mkvmerge) write."""
+    value = to_int(stream.get("nb_frames"))
+    if value is not None:
+        return value
+    return to_int(_tag(stream, "NUMBER_OF_FRAMES"))
+
+
 def check_av_duration_sync(probe: dict, threshold_s: float = 1.0) -> list[CheckResult]:
     streams = probe.get("streams", [])
     video_s = [s for s in streams if s.get("codec_type") == "video"]
@@ -224,18 +275,47 @@ def check_av_duration_sync(probe: dict, threshold_s: float = 1.0) -> list[CheckR
     if not video_s or not audio_s:
         return [CheckResult("av_duration_sync", "SKIP", "Need at least one video and one audio stream")]
 
-    v_dur, a_dur = to_float(video_s[0].get("duration")), to_float(audio_s[0].get("duration"))
+    v_dur, a_dur = stream_duration(video_s[0]), stream_duration(audio_s[0])
     if v_dur is None or a_dur is None:
         return [CheckResult("av_duration_sync", "SKIP", "Duration not available for one or both streams")]
 
     delta = abs(v_dur - a_dur)
     if delta <= threshold_s:
         return [CheckResult("av_duration_sync", "PASS", f"{delta:.4f}s (threshold {threshold_s}s)")]
+    shorter, longer = ("video", "audio") if v_dur < a_dur else ("audio", "video")
+    large = delta > AV_DURATION_FAIL_RATIO * max(v_dur, a_dur)
     return [CheckResult(
-        "av_duration_sync", "WARN",
-        f"{delta:.4f}s — audio and video durations differ by more than {threshold_s}s",
+        "av_duration_sync", "FAIL" if large else "WARN",
+        f"{delta:.4f}s — audio and video durations differ by more than {threshold_s}s: "
+        f"video {v_dur:.3f}s, audio {a_dur:.3f}s ({shorter} ends first; the {longer} continues for "
+        f"{delta:.1f}s after it)",
         pattern_id="STREAM_DURATION_MISMATCH",
     )]
+
+
+def check_declared_frame_rate(probe: dict) -> list[CheckResult]:
+    """Flag a video stream whose average frame rate is not a possible frame rate.
+
+    Only avg_frame_rate is judged: r_frame_rate legitimately reads 1000/1 or 90000/1 on
+    variable-rate files because it falls back to the container's timebase.
+    """
+    video_s = [s for s in probe.get("streams", []) if s.get("codec_type") == "video"]
+    if not video_s:
+        return [CheckResult("frame_rate_declared", "SKIP", "No video stream")]
+    text = video_s[0].get("avg_frame_rate", "")
+    avg = parse_rational(text)
+    if not avg or avg[1] <= 0 or avg[0] <= 0:
+        return [CheckResult("frame_rate_declared", "SKIP", f"avg_frame_rate not available ({text!r})")]
+    fps = avg[0] / avg[1]
+    if fps > MAX_PLAUSIBLE_FPS:
+        return [CheckResult(
+            "frame_rate_declared", "WARN",
+            f"avg_frame_rate is {text} ({fps:,.0f} frames per second), which is not a possible "
+            f"frame rate; r_frame_rate is {video_s[0].get('r_frame_rate')!r} — the file's frame-rate "
+            f"metadata is wrong, so players and tools that trust it may time the video incorrectly",
+            pattern_id="IMPLAUSIBLE_FRAME_RATE",
+        )]
+    return [CheckResult("frame_rate_declared", "PASS", f"avg_frame_rate {text} ({fps:.3f} fps)")]
 
 
 def check_frame_count_vs_duration(probe: dict) -> list[CheckResult]:
@@ -251,8 +331,8 @@ def check_frame_count_vs_duration(probe: dict) -> list[CheckResult]:
         return [CheckResult("frame_count_vs_duration", "SKIP", "No video stream")]
 
     vs = video_s[0]
-    v_actual = to_int(vs.get("nb_frames"))
-    v_duration = to_float(vs.get("duration"))
+    v_actual = stream_frame_count(vs)
+    v_duration = stream_duration(vs)
     v_fps = parse_rational(vs.get("r_frame_rate", ""))
 
     if v_actual is None:
@@ -332,6 +412,7 @@ def run_crosscheck(
     results += check_stream_inventory(probe)
     results += check_av_duration_sync(probe, av_duration_threshold_s)
     results += check_frame_count_vs_duration(probe)
+    results += check_declared_frame_rate(probe)
     results += check_moov_atom(mediatrace_data, format_name)
     results += check_cross_tool_duration(probe, mediainfo_data, av_duration_threshold_s)
     return results
