@@ -70,6 +70,11 @@ def add_shared_arguments(parser: argparse.ArgumentParser, default_extensions) ->
              "the collection and inventory.csv)",
     )
     parser.add_argument(
+        "-y", "--yes", dest="assume_yes", action="store_true",
+        help="Do not stop to ask Y/N after showing the inventory; go straight on to examining "
+             "(for unattended or scripted runs; without a terminal acr never asks)",
+    )
+    parser.add_argument(
         "--no-checksum-check", dest="checksum_check", action="store_false",
         help="Do not verify files against checksum sidecars (by default each file is checked "
              "against <file><sidecar-extension> with checksum-tools)",
@@ -135,7 +140,7 @@ def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]
         origin=args.origin or ("vendor" if args.command == "vendor-qc" else None),
         checksum_check=args.checksum_check, require_sidecars=args.require_sidecars,
         sidecar_extension=args.sidecar_extension,
-        inventory=args.inventory,
+        inventory=args.inventory, assume_yes=args.assume_yes,
     )
 
 
@@ -179,7 +184,40 @@ def _discover_and_report(input_path: Path, batch: BatchConfig, log) -> list[Path
         _report_missing_sidecars(found.files, batch, log)
     if batch.inventory and found.files:
         _print_inventory(found.files, batch, log)
+        if not confirm_examination(len(found.files), batch.assume_yes, log):
+            print(f"\nNo files were examined. The inventory is in {batch.report_dir / 'inventory.csv'}",
+                  flush=True)
+            log.info("Stopped by the operator after the inventory; no files were examined")
+            sys.exit(0)
     return found.files
+
+
+def confirm_examination(n_files: int, assume_yes: bool, log, *, input_fn=input, is_tty=None) -> bool:
+    """After the inventory: wait for an explicit Y or N before examining anything.
+
+    Never blocks a run nobody is watching: with --yes, or when there is no terminal on stdin
+    (scheduled or piped runs), it goes straight on. There is no default answer, so a stray
+    Enter does not start a multi-hour run; anything but y/yes/n/no asks again. Ctrl-C or
+    end-of-input counts as no.
+    """
+    if assume_yes:
+        return True
+    if is_tty is None:
+        is_tty = sys.stdin.isatty()
+    if not is_tty:
+        log.info("No terminal to ask on; examining without waiting for confirmation")
+        return True
+    while True:
+        try:
+            answer = input_fn(f"Examine these {n_files} file(s)? [y/n]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return False
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("Please answer y or n.")
 
 
 def _print_inventory(files: list[Path], batch: BatchConfig, log) -> None:

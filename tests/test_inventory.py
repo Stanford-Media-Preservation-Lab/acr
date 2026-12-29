@@ -161,3 +161,40 @@ class TestScanTime:
         assert format_scan_time(4.2) == "4 s"
         assert format_scan_time(65) == "1 min 05 s"
         assert format_scan_time(600) == "10 min 00 s"
+
+
+class TestConfirmExamination:
+    import logging as _l
+    log = _l.getLogger("t")
+
+    def _ask(self, answers, **kw):
+        from acr.cli import confirm_examination
+        it = iter(answers)
+        return confirm_examination(5, False, self.log, input_fn=lambda _p: next(it), is_tty=True, **kw)
+
+    def test_yes_and_no(self):
+        assert self._ask(["y"]) is True
+        assert self._ask(["YES "]) is True
+        assert self._ask(["n"]) is False
+        assert self._ask(["No"]) is False
+
+    def test_blank_or_other_asks_again(self):
+        assert self._ask(["", "maybe", "y"]) is True
+        assert self._ask(["", "n"]) is False
+
+    def test_eof_and_ctrl_c_mean_no(self):
+        from acr.cli import confirm_examination
+        def eof(_p): raise EOFError
+        def intr(_p): raise KeyboardInterrupt
+        assert confirm_examination(5, False, self.log, input_fn=eof, is_tty=True) is False
+        assert confirm_examination(5, False, self.log, input_fn=intr, is_tty=True) is False
+
+    def test_yes_flag_never_asks(self):
+        from acr.cli import confirm_examination
+        def boom(_p): raise AssertionError("asked")
+        assert confirm_examination(5, True, self.log, input_fn=boom, is_tty=True) is True
+
+    def test_no_terminal_never_asks(self):
+        from acr.cli import confirm_examination
+        def boom(_p): raise AssertionError("asked")
+        assert confirm_examination(5, False, self.log, input_fn=boom, is_tty=False) is True

@@ -36,6 +36,7 @@ class BatchConfig:
     require_sidecars: bool = False  # stop before examining anything if a sidecar is missing
     sidecar_extension: str = ".md5"
     inventory: bool = True
+    assume_yes: bool = False  # do not stop for Y/N after the inventory
     origin: Optional[str] = None  # where the files came from; one of ORIGIN_CHOICES, recorded in every report
 
 
