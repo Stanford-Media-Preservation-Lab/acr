@@ -53,7 +53,9 @@ See [INSTALL_MACOS.md](INSTALL_MACOS.md) or [INSTALL_UBUNTU.md](INSTALL_UBUNTU.m
 ## Required tools
 
 `ffmpeg`/`ffprobe`, `mediainfo`, `mediaconch` (also provides MediaTrace via
-`-mt`), `exiftool`. `acr` checks for whichever of these a given run's checks
+`-mt`), `exiftool`, and the lab's
+[checksum-tools](https://github.com/Stanford-Media-Preservation-Lab/checksum-tools) (verifies each file against
+its checksum sidecar; install it from its own repository). `acr` checks for whichever of these a given run's checks
 actually need and reports a platform-appropriate install hint if one's missing.
 
 ## Documentation

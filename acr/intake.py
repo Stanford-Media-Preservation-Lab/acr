@@ -24,6 +24,7 @@ from typing import Optional
 
 REASON_EXTENSION = "extension not in the scan list"
 REASON_JUNK = "operating-system or hidden metadata file"
+REASON_SIDECAR = "checksum sidecar for "  # followed by the file it belongs to
 
 JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini", ".localized", ".apdisk", ".volumeicon.icns"}
 JUNK_DIR_NAMES = {".spotlight-v100", ".trashes", ".fseventsd", ".temporaryitems", "$recycle.bin",
@@ -52,6 +53,7 @@ def discover(
     input_path: Path,
     extensions: Optional[list[str]],
     exclude_dir: Optional[Path] = None,
+    sidecar_extension: Optional[str] = ".md5",
 ) -> Discovery:
     """Find files to examine under input_path and list everything passed over.
 
@@ -77,6 +79,9 @@ def discover(
                 continue
         if is_junk(p, input_path):
             result.not_examined.append((p, REASON_JUNK))
+        elif sidecar_extension and p.suffix.lower() == sidecar_extension.lower() and p.with_suffix("").is_file():
+            # `x.mkv.md5` next to `x.mkv`: a companion of that file, not media of its own
+            result.not_examined.append((p, REASON_SIDECAR + p.with_suffix("").name))
         elif exts is not None and p.suffix.lower() not in exts:
             result.not_examined.append((p, REASON_EXTENSION))
         else:

@@ -103,6 +103,24 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "CHECKSUM_MISMATCH", "FAIL", None,
+        "The file does not match the checksum in its sidecar",
+        "The file changed or was damaged after the checksum was made (transfer error, storage "
+        "fault, edit), or the sidecar belongs to a different file",
+        "Do not accession this copy as the delivered file: ask the sender for a fresh copy, or "
+        "re-transfer and verify again",
+        mode_scope="both",
+    ),
+    Pattern(
+        "CHECKSUM_SIDECAR_MISSING", "FAIL", "WARN",
+        "No checksum sidecar was delivered with the file",
+        "The sender did not supply checksums (common for donor material; a vendor delivery is "
+        "expected to include them)",
+        "Ask the sender for checksums; if none exist, record the file's own checksum on receipt "
+        "(checksum-tools -a generate) so later copies can be verified",
+        mode_scope="both",
+    ),
+    Pattern(
         "IMPLAUSIBLE_FRAME_RATE", "WARN", None,
         "The video stream's average frame rate is not a possible frame rate (over 240 fps)",
         "A muxer or editing tool wrote wrong timing metadata (R10 declared 30000/1 fps)",

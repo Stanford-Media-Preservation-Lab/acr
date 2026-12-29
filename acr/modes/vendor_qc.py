@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
+from acr.analysis import custody
 from acr.analysis.crosscheck import run_crosscheck
 from acr.analysis.audio_gaps import check_audio_timestamp_gaps
 from acr.analysis.frame_timing import classify_frame_timing
@@ -236,6 +237,9 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
     if report.file_size == 0:
         report.add(CheckResult("file_not_empty", "FAIL", "File is empty (0 bytes)"))
         return report
+
+    if config.batch.checksum_check:
+        report.add_all(custody.check_checksum_sidecar(path, "vendor_qc", config.batch.sidecar_extension))
 
     try:
         probe, probe_stderr = ffprobe.probe_file(path)

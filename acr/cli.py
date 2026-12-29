@@ -9,6 +9,7 @@ args and threaded through instead of passing args around.
 from __future__ import annotations
 
 import argparse
+import csv
 import sys
 from typing import Optional
 from datetime import datetime
@@ -23,7 +24,8 @@ from acr.config import (
     VendorQCConfig,
 )
 from acr._version import __version__
-from acr.intake import discover, write_not_examined
+from acr.intake import REASON_SIDECAR, discover, write_not_examined
+from acr.tools import checksums
 from acr.logs import setup_logging
 from acr.modes import accessioned_doc, vendor_qc
 from acr.policy import load_profile
@@ -57,6 +59,18 @@ def add_shared_arguments(parser: argparse.ArgumentParser, default_extensions) ->
     resume_group.add_argument("--resume", dest="resume", action="store_true", default=True,
         help="Skip files with an existing, non-TOOL_FAILURE JSON report (default: on)")
     resume_group.add_argument("--no-resume", dest="resume", action="store_false")
+    parser.add_argument(
+        "--no-checksum-check", dest="checksum_check", action="store_false",
+        help="Do not verify files against checksum sidecars (by default each file is checked "
+             "against <file><sidecar-extension> with checksum-tools)",
+    )
+    parser.add_argument(
+        "--require-sidecars", action="store_true",
+        help="Stop before examining anything if any file has no checksum sidecar "
+             "(by default those files are examined and reported)",
+    )
+    parser.add_argument("--sidecar-extension", default=".md5", metavar="EXT",
+                        help="Extension of checksum sidecars (default: .md5)")
     parser.add_argument(
         "--origin", choices=ORIGIN_CHOICES, default=None,
         help="Where these files came from; recorded in every report so reports can be filtered "
@@ -107,6 +121,8 @@ def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]
         csv_path=csv_path, log_file=log_file, workers=args.workers,
         resume=args.resume, full=args.full,
         origin=args.origin or ("vendor" if args.command == "vendor-qc" else None),
+        checksum_check=args.checksum_check, require_sidecars=args.require_sidecars,
+        sidecar_extension=args.sidecar_extension,
     )
 
 
@@ -132,15 +148,44 @@ def _summarize(reports, log, csv_path: Path) -> int:
 def _discover_and_report(input_path: Path, batch: BatchConfig, log) -> list[Path]:
     """Find the files to examine; list every file passed over in not_examined.csv."""
     try:
-        found = discover(input_path, batch.extensions, exclude_dir=batch.report_dir)
+        found = discover(input_path, batch.extensions, exclude_dir=batch.report_dir,
+                         sidecar_extension=batch.sidecar_extension)
     except ValueError as e:
         sys.exit(f"ERROR: {e}")
     if found.not_examined:
         path = batch.report_dir / "not_examined.csv"
         write_not_examined(found.not_examined, path)
-        log.warning(f"{len(found.not_examined)} file(s) were NOT examined (wrong extension, or system "
-                    f"files) — listed in {path}")
+        sidecars = [p for p, why in found.not_examined if why.startswith(REASON_SIDECAR)]
+        others = len(found.not_examined) - len(sidecars)
+        if others:
+            log.warning(f"{others} file(s) were NOT examined (wrong extension, or system files) — "
+                        f"listed in {path}")
+        if sidecars:
+            log.info(f"{len(sidecars)} checksum sidecar file(s) set aside (each is used to verify its file)")
+    if batch.checksum_check:
+        _report_missing_sidecars(found.files, batch, log)
     return found.files
+
+
+def _report_missing_sidecars(files: list[Path], batch: BatchConfig, log) -> None:
+    """List, before any examination starts, the files that have no checksum sidecar."""
+    missing = [f for f in files if not checksums.sidecar_for(f, batch.sidecar_extension).is_file()]
+    if not missing:
+        return
+    path = batch.report_dir / "missing_checksums.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["file", "expected_sidecar"])
+        for f in missing:
+            w.writerow([str(f), checksums.sidecar_for(f, batch.sidecar_extension).name])
+    if batch.require_sidecars:
+        print(f"ERROR: {len(missing)} of {len(files)} file(s) have no {batch.sidecar_extension} checksum "
+              f"sidecar, and --require-sidecars is set. No files were examined. Listed in {path}",
+              file=sys.stderr)
+        sys.exit(EXIT_MISSING_SIDECARS)
+    log.warning(f"{len(missing)} of {len(files)} file(s) have no {batch.sidecar_extension} checksum "
+                f"sidecar — listed in {path}; each will be reported without a checksum to verify against")
 
 
 def run_vendor_qc(args: argparse.Namespace) -> int:
@@ -158,6 +203,8 @@ def run_vendor_qc(args: argparse.Namespace) -> int:
     layers = ["crosscheck", "mediaconch_policy", "frame_timing"]
     if args.strict_decode_check:
         layers.append("ffmpeg_null")
+    if batch.checksum_check:
+        layers.append("checksum_sidecars")
     batch.tool_versions = preflight.require_working_tools(layers, log)
 
     files = _discover_and_report(args.input, batch, log)
@@ -185,6 +232,8 @@ def run_accessioned_doc(args: argparse.Namespace) -> int:
     layers = ["crosscheck", "frame_timing"]
     if args.strict_decode_check:
         layers.append("ffmpeg_null")
+    if batch.checksum_check:
+        layers.append("checksum_sidecars")
     batch.tool_versions = preflight.require_working_tools(layers, log)
 
     files = _discover_and_report(args.input, batch, log)
@@ -196,6 +245,8 @@ def run_accessioned_doc(args: argparse.Namespace) -> int:
     write_csv(reports, batch.csv_path, mode="accessioned_doc")
     return _summarize(reports, log, batch.csv_path)
 
+
+EXIT_MISSING_SIDECARS = 4  # --require-sidecars and a sidecar is missing (3 is a broken tool)
 
 LEGACY_MODE_NAME = "donor-triage"
 

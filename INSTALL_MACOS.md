@@ -16,6 +16,11 @@ If not already installed:
 brew install ffmpeg mediainfo mediaconch exiftool
 ```
 
+Also install the lab's **checksum-tools** (acr uses it to verify each file against its checksum
+sidecar, and stops with a clear message if it is missing). Follow its
+[INSTALL_MACOS.md](https://github.com/Stanford-Media-Preservation-Lab/checksum-tools), then
+check with `checksum-tools --version` and `acr check-tools`.
+
 MediaTrace has no standalone binary — it's provided by `mediaconch --Mediatrace`,
 so no separate install is needed for it.
 

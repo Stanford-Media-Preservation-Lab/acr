@@ -26,6 +26,9 @@ class BatchConfig:
     resume: bool = True
     full: bool = False  # frame-level packet timing analysis
     tool_versions: dict = field(default_factory=dict)  # filled in by the pre-flight check
+    checksum_check: bool = True  # verify each file against its checksum sidecar
+    require_sidecars: bool = False  # stop before examining anything if a sidecar is missing
+    sidecar_extension: str = ".md5"
     origin: Optional[str] = None  # where the files came from; one of ORIGIN_CHOICES, recorded in every report
 
 

@@ -114,7 +114,7 @@ class TestToolFailureBecomesToolFailureStatus:
         monkeypatch.setattr(accessioned_doc.ffprobe, "probe_file", bad_file)
         report = accessioned_doc.process_file(f, self._config(tmp_path))
         assert report.overall_status == "FAIL"
-        assert report.checks[0].name == "ffprobe_probe"
+        assert "ffprobe_probe" in [c.name for c in report.checks]
 
     def test_tool_versions_are_stamped_in_report_json(self):
         report = FileReport(path=Path("f.mov"), mode="accessioned_doc", tool_versions={"ffprobe": "7.1.6"})
