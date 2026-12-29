@@ -17,6 +17,7 @@ from pathlib import Path
 from acr import deps, preflight
 from acr.batch import run_batch
 from acr.config import (
+    ORIGIN_CHOICES,
     BatchConfig,
     AccessionedDocConfig,
     VendorQCConfig,
@@ -56,6 +57,11 @@ def add_shared_arguments(parser: argparse.ArgumentParser, default_extensions) ->
     resume_group.add_argument("--resume", dest="resume", action="store_true", default=True,
         help="Skip files with an existing, non-TOOL_FAILURE JSON report (default: on)")
     resume_group.add_argument("--no-resume", dest="resume", action="store_false")
+    parser.add_argument(
+        "--origin", choices=ORIGIN_CHOICES, default=None,
+        help="Where these files came from; recorded in every report so reports can be filtered "
+             "by origin (vendor-qc defaults to 'vendor'; otherwise unset)",
+    )
     parser.add_argument(
         "--full", action="store_true",
         help="Include frame-level packet timing analysis (slower; needed for VFR classification)",
@@ -100,6 +106,7 @@ def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]
         input_path=args.input, extensions=extensions, report_dir=report_dir,
         csv_path=csv_path, log_file=log_file, workers=args.workers,
         resume=args.resume, full=args.full,
+        origin=args.origin or ("vendor" if args.command == "vendor-qc" else None),
     )
 
 

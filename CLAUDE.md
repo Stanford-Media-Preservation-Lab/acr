@@ -51,7 +51,7 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
-- **Matroska stream durations (branch `mkv-duration-tags`, 2026-12-28).** ffprobe gives MKV
+- **Matroska stream durations (merged 2026-12-28).** ffprobe gives MKV
   streams no `duration`, only a `DURATION` text tag, so `av_duration_sync` and
   `frame_count_vs_duration` silently SKIPped on every MKV and R10 read CLEAN with its audio/video
   comparison never run. `stream_duration()` / `stream_frame_count()` in `analysis/crosscheck.py`
@@ -60,6 +60,12 @@ real local files (see "Verification done so far" below).
   video is missing its second half. Michael chose (2026-12-28) to make a mismatch over 10% of the
   longer stream a FAIL (smaller stays WARN) and to flag implausible `avg_frame_rate`
   (`frame_rate_declared`, `IMPLAUSIBLE_FRAME_RATE`; R10 declares 30000/1).
+- **`--origin` (merged 2026-12-28).** Optional label for where a batch came
+  from (vendor / donor / project-partner / educational-distributor / other), written to every
+  JSON report and CSV row. Prompted by the repository managers' "file origin" idea (SMPL / SDR /
+  vendor / depositor); Michael said to build it now and let Geoff and the managers change the
+  labels later, which is one list (`ORIGIN_CHOICES` in `config.py`). vendor-qc defaults to
+  `vendor`.
 - **File-level status words (merged 2026-12-28).** A check is PASS/WARN/FAIL/SKIP/INFO;
   a file is now accessioned-doc `CLEAN` / `DOCUMENTED` / `FAILED` or vendor-qc `PASS` /
   `WARNING` / `BLOCKING` (`file_status` in the JSON and CSV; `worst_check_status` keeps the old

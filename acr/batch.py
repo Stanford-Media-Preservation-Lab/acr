@@ -31,10 +31,13 @@ def _run_worker_safe(worker_fn: Callable, path: Path, mode: str, mode_config) ->
     """Runs in the child process. Wraps the entire worker body so one bad
     file (subprocess timeout, missing binary, unexpected exception) never
     halts the batch — it's captured as TOOL_FAILURE instead of raising."""
+    origin = getattr(getattr(mode_config, "batch", None), "origin", None)
     try:
-        return worker_fn(path, mode_config)
+        report = worker_fn(path, mode_config)
     except Exception as e:
-        return FileReport(path=path, mode=mode, overall_status="TOOL_FAILURE", error=str(e))
+        report = FileReport(path=path, mode=mode, overall_status="TOOL_FAILURE", error=str(e))
+    report.origin = origin
+    return report
 
 
 def run_batch(
