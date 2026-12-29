@@ -252,6 +252,7 @@ match one of these; severity is resolved per-mode at report-assembly time.
   "timestamp": "...",
   "file": "...",
   "file_size": 12345,
+  "file_size_human": "12.35 KB",
   "origin": "vendor",
   "file_status": "WARNING",
   "worst_check_status": "WARN",

@@ -17,6 +17,21 @@ from acr._version import __version__ as TOOL_VERSION
 # which step a long-running file has reached. None when nobody is listening.
 progress_callback: Optional[Callable[[str], None]] = None
 
+def human_size(n: int) -> str:
+    """File size for people: decimal units (1 GB = 1,000,000,000 bytes), the way the macOS Finder
+    shows sizes, e.g. '12.34 GB'. The exact byte count is always kept alongside it."""
+    if n is None or n < 0:
+        return ""
+    if n < 1000:
+        return f"{n} bytes"
+    size = float(n)
+    for unit in ("KB", "MB", "GB", "TB"):
+        size /= 1000.0
+        if size < 1000 or unit == "TB":
+            return f"{size:.2f} {unit}"
+    return f"{n} bytes"  # unreachable
+
+
 STATUS_ORDER = {"TOOL_FAILURE": -1, "FAIL": 0, "WARN": 1, "PASS": 2, "SKIP": 3, "INFO": 4}
 
 
@@ -170,6 +185,7 @@ class FileReport:
             "timestamp": datetime.now().isoformat(),
             "file": str(self.path),
             "file_size": self.file_size,
+            "file_size_human": human_size(self.file_size),
             "origin": self.origin,
             "file_status": self.file_status,
             "worst_check_status": self.overall_status,

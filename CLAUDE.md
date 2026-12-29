@@ -51,6 +51,10 @@ Two prior threads fed into this tool's design:
 At **v0.4.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Human-readable file size (`md5-sidecars`, 2026-12-29).** JSON gets `file_size_human` (e.g.
+  `"403.75 MB"`) beside the exact `file_size` in bytes; the CSV gets a `file_size_human` column beside
+  `file_size_bytes`. Decimal units (1 GB = 1,000,000,000 bytes, as the macOS Finder shows them), not
+  binary; bytes stay the value for machines. Old reports without the field still load.
 - **Startup banner (`md5-sidecars`, 2026-12-29).** Same form as vdg (read from its source):
   `Stanford Media Preservation Lab` / `Accession Condition Report, v0.4.0, December 2026` / `----` /
   `----`, colored only on a terminal. Printed at the start of every command (not for `-h` or

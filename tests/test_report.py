@@ -170,3 +170,31 @@ class TestOriginInReports:
                             csv_path=tmp_path / "s.csv", log_file=tmp_path / "l.log", origin="donor")
         rep = _run_worker_safe(boom, tmp_path / "f.mov", "accessioned_doc", AccessionedDocConfig(batch=batch))
         assert rep.file_status == "TOOL_FAILURE" and rep.origin == "donor"
+
+
+class TestHumanSize:
+    def test_units_and_rounding(self):
+        from acr.report.schema import human_size
+        assert human_size(0) == "0 bytes" and human_size(999) == "0.00 KB".replace("0.00 KB", "999 bytes")
+        assert human_size(1000) == "1.00 KB"
+        assert human_size(12_345_678) == "12.35 MB"
+        assert human_size(403_752_239) == "403.75 MB"
+        assert human_size(94_000_000_000) == "94.00 GB"
+        assert human_size(2_500_000_000_000) == "2.50 TB"
+
+    def test_json_and_csv_carry_both_bytes_and_human(self, tmp_path):
+        import csv
+        from acr.report.csv_summary import write_csv
+        from acr.report.schema import FileReport
+        r = FileReport(path=tmp_path / "a.mkv", mode="vendor_qc", file_size=403_752_239)
+        d = r.to_json_dict()
+        assert d["file_size"] == 403_752_239 and d["file_size_human"] == "403.75 MB"
+        out = tmp_path / "s.csv"
+        write_csv([r], out, "vendor_qc")
+        row = next(csv.DictReader(open(out)))
+        assert row["file_size_bytes"] == "403752239" and row["file_size_human"] == "403.75 MB"
+
+    def test_old_reports_without_the_field_still_load(self, tmp_path):
+        from acr.report.schema import FileReport
+        r = FileReport.from_json_dict({"file_size": 5, "checks": []}, tmp_path / "a.mkv")
+        assert r.file_size == 5
