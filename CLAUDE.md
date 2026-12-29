@@ -418,10 +418,14 @@ next time this comes up.
 
 ### Michael's longer-term wishes (2026-12-29)
 
-- A basic **GUI** for acr: files identified, what is happening during processing, general status
-  during a run, and a summary report at the end. Motivation: hourly staff may join this year and may
-  not be comfortable in a terminal. Not started; the terminal output is a work in progress and its
-  look is to be sorted out later, so avoid over-investing in it.
+- A **graphical progress and status display**, not a GUI: acr stays a terminal command, and a
+  display shows files identified, what is happening during processing, job status, a summary at the
+  end, and collected notes about the WARN and FAILED files. Michael (2026-12-29): a full GUI "might be
+  overkill". Motivation: hourly staff may join this year and may not be comfortable in a terminal.
+  After Jan 28. Options not yet chosen: (a) a text-mode display in the terminal (a dependency such as
+  Rich); (b) a self-contained HTML status page written into the report folder, refreshed during the
+  run and final at the end, which would also serve as the readable summary for the repository
+  managers. Not started; avoid over-investing in the current terminal output.
 - Progress inside a long check (for example a percentage during the strict decode, from ffmpeg's
   own progress output). The bar currently shows the file, its clock and the last finished check.
 
