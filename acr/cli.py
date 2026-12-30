@@ -49,6 +49,11 @@ def add_shared_arguments(parser: argparse.ArgumentParser, default_extensions) ->
     # input_dir` reads "input_dir" as a third extension). Put `input` first
     # when using --extensions: `acr <mode> input_dir --extensions .mov .mp4`.
     parser.add_argument("--extensions", nargs="+", default=default_extensions, metavar="EXT")
+    parser.add_argument(
+        "--detect-black-video", dest="detect_black_video", action="store_true", default=False,
+        help="Also look for black picture (a full extra decode of the video; off by default). "
+             "Audio silence and levels are always checked.",
+    )
     parser.add_argument("--report-dir", type=Path, default=Path("./acr_reports"), metavar="DIR")
     parser.add_argument("--csv", type=Path, default=None, metavar="FILE")
     parser.add_argument("--log-file", type=Path, default=None, metavar="FILE")
@@ -147,6 +152,7 @@ def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]
         checksum_check=args.checksum_check, require_sidecars=args.require_sidecars,
         sidecar_extension=args.sidecar_extension,
         inventory=args.inventory, assume_yes=args.assume_yes, exclude=args.exclude,
+        detect_black_video=args.detect_black_video,
     )
 
 

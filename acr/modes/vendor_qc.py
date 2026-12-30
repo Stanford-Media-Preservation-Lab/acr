@@ -25,7 +25,7 @@ from acr.config import VendorQCConfig
 from acr.policy import PolicyProfile, load_profile
 from acr.report.schema import CheckResult, FileReport
 from acr.tools.errors import ToolFailure, check_not_performed
-from acr.tools import exiftool, ffmpeg_null, ffprobe, mediaconch, mediainfo, mediatrace
+from acr.tools import exiftool, ffmpeg_content, ffmpeg_null, ffprobe, mediaconch, mediainfo, mediatrace
 from acr.util import parse_rational, to_int
 
 
@@ -329,5 +329,13 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
             raise
         except Exception as e:
             report.add(check_not_performed("essence_null_pass", "null-pass check", e))
+
+    try:
+        report.add_all(ffmpeg_content.check_content(
+            path, probe, "vendor_qc", detect_black_video=config.batch.detect_black_video))
+    except ToolFailure:
+        raise
+    except Exception as e:
+        report.add(check_not_performed("content_scan", "audio/black scan", e))
 
     return report

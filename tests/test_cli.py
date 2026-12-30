@@ -162,3 +162,14 @@ class TestBundledData:
     def test_data_files_are_declared_as_package_data(self):
         text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
         assert "data/profiles/*.toml" in text and "data/MediaConch/*.xml" in text
+
+
+class TestBlackVideoFlag:
+    def test_off_by_default_in_both_modes(self):
+        parser = build_arg_parser()
+        assert parser.parse_args(["accessioned-doc", "in"]).detect_black_video is False
+        assert parser.parse_args(["vendor-qc", "in", "--profile", "p"]).detect_black_video is False
+
+    def test_flag_turns_it_on(self):
+        parser = build_arg_parser()
+        assert parser.parse_args(["accessioned-doc", "in", "--detect-black-video"]).detect_black_video is True

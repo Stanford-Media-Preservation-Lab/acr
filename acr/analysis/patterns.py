@@ -173,6 +173,39 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "DURATION_NOT_DECLARED", "WARN", None,
+        "The container and its streams declare no duration",
+        "A Matroska file written without its Duration and Cues elements (for example streamed to a pipe or "
+        "cut short before the file was finalized); the picture and sound are usually all there",
+        "Remux (stream copy) to write the duration and an index; if the file was cut short, compare its "
+        "measured length with what is expected",
+        mode_scope="both",
+    ),
+    Pattern(
+        "VIDEO_ALL_BLACK", "WARN", None,
+        "The picture is black for the whole duration",
+        "A capture made with no video signal, a wrong input, or an export that lost the picture",
+        "Confirm in a player; if the source should have picture, the file is not the program and "
+        "the original source needs another capture or a different file",
+        mode_scope="both",
+    ),
+    Pattern(
+        "AUDIO_ALL_SILENT", "WARN", None,
+        "No audio stream has sound above the silence floor for its whole duration",
+        "A capture made with no audio signal, a muted or wrong input, or an export that lost the sound; "
+        "silent film is a legitimate reason",
+        "Confirm in a player; if the source should have sound, the file is not the program and "
+        "needs another capture or a different file",
+        mode_scope="both",
+    ),
+    Pattern(
+        "DEFAULT_AUDIO_SILENT", "WARN", None,
+        "The default audio stream is silent while another audio stream carries sound",
+        "Tracks written in the wrong order or with the wrong default flag; a player opens the silent track",
+        "Remux with the stream that carries the program flagged as default (no re-encoding needed)",
+        mode_scope="both",
+    ),
+    Pattern(
         "MULTI_VIDEO_STREAM", "WARN", None,
         "Multiple video streams present; one or more may be empty",
         "Consumer tool artifact, or an accidental duplicate stream",

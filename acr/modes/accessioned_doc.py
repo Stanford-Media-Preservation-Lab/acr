@@ -23,7 +23,7 @@ from acr.analysis.patterns import get_pattern
 from acr.config import AccessionedDocConfig
 from acr.report.schema import CheckResult, FileReport
 from acr.tools.errors import ToolFailure, check_not_performed
-from acr.tools import exiftool, ffmpeg_null, ffprobe, mediainfo, mediatrace
+from acr.tools import exiftool, ffmpeg_content, ffmpeg_null, ffprobe, mediainfo, mediatrace
 
 
 def _interpret_frame_stats(stats) -> list[CheckResult]:
@@ -135,5 +135,13 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
             raise
         except Exception as e:
             report.add(check_not_performed("essence_null_pass", "null-pass check", e))
+
+    try:
+        report.add_all(ffmpeg_content.check_content(
+            path, probe, "accessioned_doc", detect_black_video=config.batch.detect_black_video))
+    except ToolFailure:
+        raise
+    except Exception as e:
+        report.add(check_not_performed("content_scan", "audio/black scan", e))
 
     return report
