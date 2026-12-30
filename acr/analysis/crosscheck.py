@@ -64,6 +64,15 @@ STANDARD_SARS = (
     (12, 11), (16, 15), (16, 11), (64, 45), (54, 59), (4, 3), (3, 2), (2, 1),
 )
 SAR_STANDARD_TOLERANCE = 0.015
+# Picture shapes (width / height as displayed) that real video formats and common screens use,
+# landscape and portrait. A shape within 1.5% of none of these is odd: typically a screen
+# recording of a lassoed window or a hand-cropped export. Michael (2026-12-29): that is worth
+# a DOCUMENTED status even though it is often harmless.
+STANDARD_SHAPES = tuple(sorted({
+    1.0, 5 / 4, 4 / 3, 3 / 2, 16 / 10, 16 / 9, 11 / 9, 720 / 486, 1.43, 5 / 3, 1.85, 256 / 135,
+    2.0, 2.2, 2.35, 2.39, 2.4, 7 / 3,
+} | {1 / x for x in (5 / 4, 4 / 3, 3 / 2, 16 / 10, 16 / 9, 5 / 3, 2.0, 7 / 3)}))
+SHAPE_STANDARD_TOLERANCE = 0.015
 
 # File extension -> the ffprobe format_name tokens that count as a match. ffprobe names a
 # whole demuxer family, e.g. "matroska,webm" for .mkv and "mov,mp4,m4a,3gp,3g2,mj2" for
@@ -375,6 +384,7 @@ def check_aspect_ratio(probe: dict) -> list[CheckResult]:
     shape = coded * (sar if sar else 1.0)
     shown = f"{width}x{height}, SAR {sar_text or 'unspecified'}, DAR {dar_text or 'unspecified'}"
 
+    shown_shape = dar if dar is not None else shape  # what a player shows: the declared DAR when there is one
     problems: list[CheckResult] = []
     if sar is not None and not SAR_PLAUSIBLE[0] <= sar <= SAR_PLAUSIBLE[1]:
         problems.append(CheckResult(
@@ -399,6 +409,14 @@ def check_aspect_ratio(probe: dict) -> list[CheckResult]:
             f"formats ({shown}); the picture is shown stretched to {shape:.2f}:1 — check how it plays "
             f"and what shape the source had",
             pattern_id="NONSTANDARD_PIXEL_ASPECT",
+        ))
+    elif not any(abs(shown_shape - std) / std <= SHAPE_STANDARD_TOLERANCE for std in STANDARD_SHAPES):
+        problems.append(CheckResult(
+            "aspect_ratio", "WARN",
+            f"The picture is shown at {shown_shape:.3f}:1 ({shown}), which is not a common video or screen "
+            f"shape; typical of a screen recording of a window or a hand-cropped export, and noted so the "
+            f"file's true frame shape is on record",
+            pattern_id="NONSTANDARD_DISPLAY_ASPECT",
         ))
     if dar is not None and abs(dar - shape) / shape > ASPECT_CONFLICT_TOLERANCE:
         problems.append(CheckResult(

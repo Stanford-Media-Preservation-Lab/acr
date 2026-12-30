@@ -164,6 +164,15 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "NONSTANDARD_DISPLAY_ASPECT", "WARN", None,
+        "The picture is shown at a shape that is not a common video or screen aspect ratio",
+        "Typically a screen recording of a window or region, or a hand-cropped export; sometimes a "
+        "frame size changed by an editor without regard to the original shape",
+        "No repair needed if the shape is the real shape of the recording; check against what is known "
+        "about how the file was made, and note it so the frame size is not mistaken for an error later",
+        mode_scope="both",
+    ),
+    Pattern(
         "MULTI_VIDEO_STREAM", "WARN", None,
         "Multiple video streams present; one or more may be empty",
         "Consumer tool artifact, or an accidental duplicate stream",

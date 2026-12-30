@@ -442,4 +442,21 @@ class TestAspectRatio:
     def test_standard_pixel_aspects_are_not_flagged(self):
         from acr.analysis.crosscheck import check_aspect_ratio
         for sar in ("1:1", "10:11", "12:11", "16:15", "16:11", "40:33", "64:45", "59:54", "118:81", "4:3", "3:2"):
-            assert check_aspect_ratio(self._probe(720, 480, sar))[0].status == "PASS", sar
+            rs = check_aspect_ratio(self._probe(720, 480, sar))
+            assert all(r.pattern_id != "NONSTANDARD_PIXEL_ASPECT" for r in rs), sar
+
+    def test_screen_recording_shape_is_flagged(self):
+        """A lassoed window: square pixels, a frame shape nobody standardized."""
+        from acr.analysis.crosscheck import check_aspect_ratio
+        (r,) = check_aspect_ratio(self._probe(1137, 840, "1:1", "379:280"))
+        assert r.status == "WARN" and r.pattern_id == "NONSTANDARD_DISPLAY_ASPECT"
+
+    def test_common_shapes_pass(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        for w, h in ((1920, 1080), (1280, 720), (640, 480), (720, 486), (720, 576), (1280, 1024),
+                     (1920, 800), (2560, 1600), (1080, 1920), (352, 288), (4096, 2160), (720, 480)):
+            assert check_aspect_ratio(self._probe(w, h))[0].status == "PASS", (w, h)
+
+    def test_declared_dar_decides_the_shown_shape(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        assert check_aspect_ratio(self._probe(720, 480, "8:9", "4:3"))[0].status == "PASS"
