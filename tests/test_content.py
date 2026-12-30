@@ -1,0 +1,112 @@
+"""Black/silence parsing and interpretation (pure functions; ffmpeg itself is not run here)."""
+
+from acr.analysis import content
+
+
+SILENCE_LOG = """\
+[silencedetect @ 0x1] silence_start: 0
+[silencedetect @ 0x1] silence_end: 2.99921 | silence_duration: 2.99921
+[silencedetect @ 0x1] silence_start: 6.5
+"""
+BLACK_LOG = """\
+[blackdetect @ 0x2] black_start:0 black_end:3 black_duration:3
+[blackdetect @ 0x2] black_start:57.2 black_end:60 black_duration:2.8
+"""
+
+
+class TestParsing:
+    def test_silence_with_open_ended_tail_runs_to_the_end(self):
+        iv = content.parse_silence(SILENCE_LOG, total=10.0)
+        assert iv == [(0.0, 2.99921), (6.5, 10.0)]
+
+    def test_open_ended_silence_without_a_total_is_dropped_not_guessed(self):
+        assert content.parse_silence(SILENCE_LOG) == [(0.0, 2.99921)]
+
+    def test_negative_start_is_clamped_to_zero(self):
+        iv = content.parse_silence("silence_start: -0.0213\nsilence_end: 4 | silence_duration: 4.02", 10)
+        assert iv == [(0.0, 4.0)]
+
+    def test_black_intervals(self):
+        assert content.parse_black(BLACK_LOG) == [(0.0, 3.0), (57.2, 60.0)]
+
+    def test_other_log_lines_are_ignored(self):
+        assert content.parse_black("Stream #0:0: Video: h264\nframe= 1") == []
+        assert content.parse_silence("Stream #0:1: Audio: aac", 10) == []
+
+
+class TestCoverage:
+    def test_overlaps_are_counted_once(self):
+        assert content.coverage([(0, 6), (4, 10)], 10) == 1.0
+
+    def test_partial(self):
+        assert abs(content.coverage([(0, 3)], 10) - 0.3) < 1e-9
+
+    def test_zero_total(self):
+        assert content.coverage([(0, 3)], 0) == 0.0
+
+
+class TestClock:
+    def test_rounds_to_tenths_without_a_spurious_fraction(self):
+        assert content._clock(2.99921) == "0:03"
+        assert content._clock(3.0) == "0:03"
+        assert content._clock(62.3) == "1:02.3"
+        assert content._clock(3725) == "1:02:05"
+
+
+class TestVideoContent:
+    def test_all_black_is_a_warn_with_pattern(self):
+        (r,) = content.check_video_content([(0, 10)], 10, "accessioned_doc")
+        assert r.status == "WARN" and r.pattern_id == "VIDEO_ALL_BLACK"
+
+    def test_black_leader_is_info_and_leaves_the_file_alone(self):
+        (r,) = content.check_video_content([(0, 3)], 10, "vendor_qc")
+        assert r.status == "INFO" and "(leader)" in r.detail and r.pattern_id is None
+
+    def test_no_black_passes(self):
+        assert content.check_video_content([], 10, "accessioned_doc")[0].status == "PASS"
+
+    def test_unknown_duration_is_a_warn_not_a_pass(self):
+        assert content.check_video_content([], 0, "accessioned_doc")[0].status == "WARN"
+
+    def test_almost_all_black_counts_as_all_black(self):
+        (r,) = content.check_video_content([(0.0, 9.95)], 10, "accessioned_doc")
+        assert r.pattern_id == "VIDEO_ALL_BLACK"
+
+
+def _s(label, iv, default=False, duration=10.0):
+    return {"label": label, "default": default, "duration": duration, "intervals": iv}
+
+
+class TestAudioContent:
+    def test_single_silent_stream_is_a_warn(self):
+        rs = content.check_audio_content([_s("a0", [(0, 10)], True)], "accessioned_doc")
+        assert [(r.status, r.pattern_id) for r in rs] == [("WARN", "AUDIO_ALL_SILENT")]
+
+    def test_silent_leader_and_tail_are_info_only(self):
+        rs = content.check_audio_content([_s("a0", [(0, 3), (9, 10)], True)], "vendor_qc")
+        assert [r.status for r in rs] == ["INFO"]
+        assert "(leader)" in rs[0].detail and "(tail)" in rs[0].detail
+
+    def test_silent_default_with_a_program_track_is_flagged_once(self):
+        rs = content.check_audio_content(
+            [_s("a0", [(0, 10)], default=True), _s("a1", [], default=False)], "accessioned_doc")
+        warns = [r for r in rs if r.status == "WARN"]
+        assert len(warns) == 1 and warns[0].pattern_id == "DEFAULT_AUDIO_SILENT"
+        assert any(r.status == "INFO" for r in rs)  # the silent stream itself is noted, not a second warn
+
+    def test_silent_non_default_track_is_not_a_warn(self):
+        rs = content.check_audio_content(
+            [_s("a0", [], default=True), _s("a1", [(0, 10)], default=False)], "accessioned_doc")
+        assert not [r for r in rs if r.status == "WARN"]
+
+    def test_first_stream_is_the_default_when_none_is_flagged(self):
+        rs = content.check_audio_content([_s("a0", [(0, 10)]), _s("a1", [])], "accessioned_doc")
+        assert any(r.pattern_id == "DEFAULT_AUDIO_SILENT" for r in rs)
+
+    def test_two_silent_streams_are_all_silent_not_a_default_problem(self):
+        rs = content.check_audio_content([_s("a0", [(0, 10)], True), _s("a1", [(0, 10)])], "accessioned_doc")
+        assert {r.pattern_id for r in rs} == {"AUDIO_ALL_SILENT"}
+
+    def test_unknown_duration_is_a_warn(self):
+        rs = content.check_audio_content([_s("a0", [], True, duration=0)], "accessioned_doc")
+        assert rs[0].status == "WARN"
