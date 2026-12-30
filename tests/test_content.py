@@ -161,7 +161,7 @@ class TestAstats:
         lv = content.parse_astats(ASTATS_LOG)
         s = _s("a0", [], True)
         s["levels"] = lv
-        (r,) = content.check_audio_content([s], "accessioned_doc")
+        r = content.check_audio_content([s], "accessioned_doc")[0]
         assert r.status == "PASS" and "peak -17.7 dBFS" in r.detail and "average (RMS) -26.1 dBFS" in r.detail
         assert r.value["overall"]["rms_db"] == -26.1 and r.value["silent_intervals"] == []
 
@@ -175,5 +175,107 @@ class TestAstats:
         import json
         s = _s("a0", [(0, 3)], True)
         s["levels"] = content.parse_astats(ASTATS_LOG)
-        (r,) = content.check_audio_content([s], "accessioned_doc")
-        json.dumps(r.value)
+        for r in content.check_audio_content([s], "accessioned_doc"):
+            json.dumps(r.value)
+
+
+# Real log lines (ffmpeg 6.1): the -50 dB detector and the per-channel exact-zero detector in one pass.
+TWO_DETECTORS_LOG = """\
+size=       0kB time=00:00:00.00 bitrate=N/A speed=   0x    [silencedetect @ 0x55ec8ec8e440] silence_start: 3.00012
+[silencedetect @ 0x55ec8ec92900] channel: 0 | silence_start: 3.004
+[silencedetect @ 0x55ec8ec92900] channel: 1 | silence_start: 3.004
+[silencedetect @ 0x55ec8ec8e440] silence_end: 4.9999 | silence_duration: 1.99977
+[silencedetect @ 0x55ec8ec92900] channel: 0 | silence_end: 4.996 | silence_duration: 1.992
+[silencedetect @ 0x55ec8ec92900] channel: 1 | silence_end: 4.996 | silence_duration: 1.992
+[silencedetect @ 0x55ec8ec8e440] silence_start: 7.0001
+[silencedetect @ 0x55ec8ec8e440] silence_end: 9.00002 | silence_duration: 1.99992
+"""
+
+
+class TestDigitalSilenceParsing:
+    def test_the_two_detectors_are_kept_apart(self):
+        assert content.parse_silence(TWO_DETECTORS_LOG, 10) == [(3.00012, 4.9999), (7.0001, 9.00002)]
+        assert content.parse_digital_silence(TWO_DETECTORS_LOG, 10) == {1: [(3.004, 4.996)], 2: [(3.004, 4.996)]}
+
+    def test_open_ended_channel_runs_to_the_end(self):
+        log = "[silencedetect @ 0x1] channel: 1 | silence_start: 6"
+        assert content.parse_digital_silence(log, 10) == {2: [(6.0, 10)]}
+        assert content.parse_silence(log, 10) == []
+
+
+class TestIntervalMath:
+    def test_subtract_splits_and_trims(self):
+        assert content.subtract([(0, 10)], [(2, 3), (9, 12)]) == [(0, 2), (3, 9)]
+        assert content.subtract([(0, 10)], [(0, 10)]) == []
+        assert content.subtract([(0, 1)], []) == [(0, 1)]
+
+    def test_all_channels_needs_every_channel_at_the_same_time(self):
+        both = {1: [(0, 5)], 2: [(3, 8)]}
+        assert content.digital_silence_all_channels(both, 2) == [(3, 5)]
+        assert content.digital_silence_all_channels({1: [(0, 5)]}, 2) == []
+        assert content.digital_silence_all_channels({1: [(0, 5)], 2: [(4.5, 9)]}, 2) == []  # under 1 s
+
+
+def _ch(peaks, digital=None, silent=(), duration=60.0):
+    s = _s("a0", list(silent), True, duration)
+    s["levels"] = {"overall": {"peak_db": -6.0, "rms_db": -20.0},
+                   "channels": [{"channel": n, "peak_db": p} for n, p in enumerate(peaks, 1)]}
+    s["digital"], s["channels"] = digital or {}, len(peaks)
+    return s
+
+
+def _channel_results(s, mode="accessioned_doc"):
+    return [r for r in content.check_audio_content([s], mode) if r.name == "audio_channels"]
+
+
+class TestAudioChannels:
+    def test_dead_channel_in_stereo_is_a_warn_in_both_modes(self):
+        for mode in ("accessioned_doc", "vendor_qc"):
+            (r,) = _channel_results(_ch([-6.0, None], {2: [(0, 60)]}), mode)
+            assert (r.status, r.pattern_id) == ("WARN", "DEAD_AUDIO_CHANNEL")
+            assert "channel 2 of 2" in r.detail and r.value == {"dead_channels": [2]}
+
+    def test_ac3_dead_channel_is_not_quite_minus_infinity(self):
+        assert _channel_results(_ch([-13.5, -100.87]))[0].pattern_id == "DEAD_AUDIO_CHANNEL"
+
+    def test_a_quiet_noise_floor_is_not_dead(self):
+        assert [r.status for r in _channel_results(_ch([-6.0, -72.0]))] == ["PASS"]
+
+    def test_one_channel_dropping_to_zero_is_a_warn(self):
+        (r,) = _channel_results(_ch([-6.0, -6.0], {1: [(10, 14)]}))
+        assert (r.status, r.pattern_id) == ("WARN", "AUDIO_CHANNEL_DROPOUT")
+        assert "channel 1 for 4.0 s: 0:10-0:14" in r.detail
+        assert r.value == [{"channel": 1, "intervals": [[10, 14]]}]
+
+    def test_gap_in_all_channels_is_listed_as_digital_silence_and_stays_info(self):
+        s = _ch([-6.0, -6.0], {1: [(10, 14)], 2: [(10, 14)]}, silent=[(10, 14)])
+        rs = content.check_audio_content([s], "accessioned_doc")
+        assert [(r.name, r.status) for r in rs] == [("audio_content", "INFO"), ("audio_channels", "PASS")]
+        assert "every sample exactly zero: 0:10-0:14" in rs[0].detail
+        assert rs[0].value["digital_silence_intervals"] == [[10, 14]]
+
+    def test_quiet_gap_that_is_not_zero_is_not_called_digital(self):
+        r = content.check_audio_content([_ch([-6.0, -6.0], silent=[(10, 14)])], "accessioned_doc")[0]
+        assert r.status == "INFO" and "digital" not in r.detail
+        assert r.value["digital_silence_intervals"] == []
+
+    def test_channel_at_zero_while_the_other_is_only_noise_floor_is_not_a_dropout(self):
+        assert _channel_results(_ch([-6.0, -6.0], {1: [(10, 14)]}, silent=[(9, 15)]))[0].status == "PASS"
+
+    def test_only_the_part_under_sound_counts(self):
+        (r,) = _channel_results(_ch([-6.0, -6.0], {1: [(10, 20)]}, silent=[(8, 15)]))
+        assert r.value == [{"channel": 1, "intervals": [[15, 20]]}]
+
+    def test_surround_is_info_without_a_pattern(self):
+        rs = _channel_results(_ch([-6.0, -6.0, None, None, -20.0, -20.0], {1: [(10, 14)]}))
+        assert [(r.status, r.pattern_id) for r in rs] == [("INFO", None), ("INFO", None)]
+        assert "channels 3, 4 of 6" in rs[0].detail
+
+    def test_mono_and_silent_streams_get_no_channel_result(self):
+        assert _channel_results(_ch([-6.0])) == []
+        assert _channel_results(_ch([None, None], silent=[(0, 60)])) == []
+
+    def test_layout_change_midway_dead_only_if_dead_in_every_summary(self):
+        s = _ch([-6.0, None])
+        s["levels"]["channels"] += [{"channel": 1, "peak_db": -6.0}, {"channel": 2, "peak_db": -9.0}]
+        assert _channel_results(s)[0].status == "PASS"

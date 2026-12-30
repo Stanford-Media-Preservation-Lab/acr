@@ -9,6 +9,13 @@ A black or silent *leader* or *tail* (bars and tone aside, very common on digiti
 is reported as intervals at INFO and never changes the file's status; only a stream with
 no content for essentially its whole duration is a WARN. The thresholds are module
 constants so they can move into profiles later without changing the logic.
+
+Two kinds of silence are kept apart. "Silent" means nothing above SILENCE_NOISE_DB, which
+includes a quiet noise floor. "Digital silence" means every sample is exactly zero, which no
+analog source produces: it is written by software, or by a capture with nothing arriving.
+Digital silence in all channels at once is normal in edited programs (between clips, under
+titles) and is only listed. One channel of a stereo pair at zero while the other carries sound
+is a WARN (check_audio_channels).
 """
 
 from __future__ import annotations
@@ -24,6 +31,16 @@ from acr.report.schema import CheckResult
 # would not be called silent at -60. Every sample must stay under this level for SILENCE_MIN_S.
 SILENCE_NOISE_DB = -50
 SILENCE_MIN_S = 1.0
+# Digital silence. The samples are converted to double first (see tools/ffmpeg_content.py): on 16-bit
+# integer samples silencedetect rounds a threshold this low to zero and then finds nothing at all.
+# -150 dB is below the smallest nonzero 24-bit sample (-138 dB), so only zeros pass.
+DIGITAL_SILENCE_DB = -150
+# A channel whose highest sample over the whole stream is at or under this is dead. Not simply
+# -inf, because some decoders (AC-3) return a dead channel as noise near -100 dBFS.
+DEAD_CHANNEL_PEAK_DB = -90.0
+# Above this many channels an empty channel is normal (surround center or LFE, multi-input
+# recorders), so it is noted at INFO instead of WARN.
+MAX_CHANNELS_FOR_WARN = 2
 BLACK_MIN_S = 1.0
 BLACK_PIC_TH = 0.98
 BLACK_PIX_TH = 0.10
@@ -37,6 +54,7 @@ EDGE_TOLERANCE_S = 0.5
 
 _SILENCE_START = re.compile(r"silence_start:\s*(-?[0-9.]+)")
 _SILENCE_END = re.compile(r"silence_end:\s*(-?[0-9.]+)")
+_CHANNEL = re.compile(r"channel:\s*(\d+)\s*\|")  # only silencedetect's mono mode (the digital one) prints this
 _BLACK = re.compile(r"black_start:\s*(-?[0-9.]+)\s+black_end:\s*(-?[0-9.]+)")
 
 _TIME = re.compile(r"time=(\d+):(\d{2}):(\d{2}(?:\.\d+)?)")
@@ -57,10 +75,32 @@ def parse_decoded_duration(stderr: str) -> Optional[float]:
 
 
 def parse_silence(stderr: str, total: Optional[float] = None) -> list[Interval]:
-    """Silent intervals from silencedetect log lines. A start with no end runs to the end of the stream."""
+    """Silent intervals (nothing above SILENCE_NOISE_DB in any channel) from silencedetect log lines.
+
+    A start with no end runs to the end of the stream. Per-channel lines belong to the digital
+    silence detector and are left to parse_digital_silence.
+    """
+    return _parse_silence_lines([ln for ln in stderr.splitlines() if not _CHANNEL.search(ln)], total)
+
+
+def parse_digital_silence(stderr: str, total: Optional[float] = None) -> dict[int, list[Interval]]:
+    """{channel number from 1: intervals where every sample of that channel is zero}.
+
+    silencedetect counts channels from 0; astats and the reports count from 1.
+    """
+    lines: dict[int, list[str]] = {}
+    for line in stderr.splitlines():
+        m = _CHANNEL.search(line)
+        if m:
+            lines.setdefault(int(m.group(1)) + 1, []).append(line)
+    parsed = {ch: _parse_silence_lines(ls, total) for ch, ls in sorted(lines.items())}
+    return {ch: iv for ch, iv in parsed.items() if iv}
+
+
+def _parse_silence_lines(lines: list[str], total: Optional[float]) -> list[Interval]:
     out: list[Interval] = []
     start: Optional[float] = None
-    for line in stderr.splitlines():
+    for line in lines:
         m = _SILENCE_START.search(line)
         if m:
             if start is not None:  # a start with no end before the next start: close it where the next begins
@@ -148,6 +188,43 @@ def coverage(intervals: list[Interval], total: float) -> float:
     return min(covered / total, 1.0)
 
 
+def intersect(a: list[Interval], b: list[Interval]) -> list[Interval]:
+    """The parts of the timeline that are in both lists."""
+    out = [(max(x0, y0), min(x1, y1)) for x0, x1 in a for y0, y1 in b]
+    return sorted((s, e) for s, e in out if e > s)
+
+
+def subtract(a: list[Interval], b: list[Interval]) -> list[Interval]:
+    """The parts of a that are in none of b."""
+    out = sorted(a)
+    for y0, y1 in sorted(b):
+        nxt: list[Interval] = []
+        for x0, x1 in out:
+            if y1 <= x0 or y0 >= x1:
+                nxt.append((x0, x1))
+                continue
+            if x0 < y0:
+                nxt.append((x0, y0))
+            if y1 < x1:
+                nxt.append((y1, x1))
+        out = nxt
+    return out
+
+
+def _at_least(intervals: list[Interval], seconds: float) -> list[Interval]:
+    return [(a, b) for a, b in intervals if b - a >= seconds]
+
+
+def digital_silence_all_channels(digital: dict[int, list[Interval]], n_channels: int) -> list[Interval]:
+    """Intervals of 1 s or longer where every channel is at exact zero at the same time."""
+    if not n_channels or len(digital) < n_channels:
+        return []  # a channel with no zero intervals: never all of them at once
+    common: Optional[list[Interval]] = None
+    for iv in digital.values():
+        common = iv if common is None else intersect(common, iv)
+    return _at_least(common or [], SILENCE_MIN_S)
+
+
 def _clock(seconds: float) -> str:
     tenths = round(max(seconds, 0.0) * 10)
     whole, tenth = divmod(tenths, 10)
@@ -204,7 +281,22 @@ def check_audio_content(streams: list[dict], mode: str) -> list[CheckResult]:
     results: list[CheckResult] = []
 
     def value(s: dict) -> dict:
-        return {"silent_intervals": [list(i) for i in s["intervals"]], **(s.get("levels") or {})}
+        digital = s.get("digital") or {}
+        return {
+            "silent_intervals": [list(i) for i in s["intervals"]],
+            "digital_silence_intervals": [list(i) for i in digital_all(s)],
+            "channel_digital_silence": [
+                {"channel": ch, "intervals": [list(i) for i in iv]} for ch, iv in digital.items()],
+            **(s.get("levels") or {}),
+        }
+
+    def digital_all(s: dict) -> list[Interval]:
+        return digital_silence_all_channels(s.get("digital") or {}, s.get("channels") or 0)
+
+    def digital_text(s: dict) -> str:
+        iv = digital_all(s)
+        return (f"; digital silence, every sample exactly zero: {describe_intervals(iv, s['duration'])}"
+                if iv else "")
 
     for s in streams:
         s["empty"] = s["duration"] > 0 and coverage(s["intervals"], s["duration"]) >= EMPTY_COVERAGE
@@ -235,6 +327,7 @@ def check_audio_content(streams: list[dict], mode: str) -> list[CheckResult]:
                 "audio_content", "INFO",
                 f"{s['label']}: silent for {sum(b - a for a, b in iv):.1f} s of {_clock(total)}: "
                 f"{describe_intervals(iv, total)} (sound is present outside these intervals)"
+                + digital_text(s)
                 + (f"; {_level_text(s.get('levels'))}" if s.get("levels") else ""),
                 value=value(s),
             ))
@@ -244,6 +337,9 @@ def check_audio_content(streams: list[dict], mode: str) -> list[CheckResult]:
                 f"{s['label']}: no silent intervals of 1 s or longer"
                 + (f"; {_level_text(s.get('levels'))}" if s.get("levels") else ""),
                 value=value(s) if s.get("levels") else None))
+    for s in audible:
+        if s["duration"] > 0:
+            results += check_audio_channels(s, mode)
     default = next((s for s in streams if s["default"]), streams[0] if streams else None)
     if default is not None and default["empty"] and audible and len(streams) > 1:
         pattern = get_pattern("DEFAULT_AUDIO_SILENT")
@@ -254,4 +350,75 @@ def check_audio_content(streams: list[dict], mode: str) -> list[CheckResult]:
             f"carries sound ({others}); players that open the default track will play silence",
             pattern_id=pattern.pattern_id,
         ))
+    return results
+
+
+def dead_channels(levels: dict) -> tuple[list[int], list[int]]:
+    """(dead, all) channel numbers from the astats levels.
+
+    A stream whose layout changes partway gets one astats summary per layout, so a channel
+    number can appear more than once; it is dead only if it is dead in every one of them.
+    """
+    dead: dict[int, bool] = {}
+    for c in (levels or {}).get("channels") or []:
+        if "peak_db" not in c:
+            continue
+        peak = c["peak_db"]  # None is -inf: every sample zero
+        dead[c["channel"]] = dead.get(c["channel"], True) and (peak is None or peak <= DEAD_CHANNEL_PEAK_DB)
+    return sorted(ch for ch, d in dead.items() if d), sorted(dead)
+
+
+def check_audio_channels(s: dict, mode: str) -> list[CheckResult]:
+    """audio_channels: in a stream that carries sound, is one channel dead, or does one drop to zero?
+
+    s: one stream as passed to check_audio_content, plus
+      levels (parse_astats), digital (parse_digital_silence), channels (count).
+    A dropout counts only where the stream is not silent anyway, so a gap or leader shared by
+    all channels is never one.
+    """
+    dead, known = dead_channels(s.get("levels") or {})
+    if len(known) < 2:
+        return []  # mono, or no per-channel levels: nothing to compare
+    warn = len(known) <= MAX_CHANNELS_FOR_WARN
+    results: list[CheckResult] = []
+
+    def add(pattern_id: str, detail: str, value) -> None:
+        pattern = get_pattern(pattern_id)
+        if warn:
+            results.append(CheckResult("audio_channels", pattern.severity_for_mode(mode), detail,
+                                       value=value, pattern_id=pattern_id))
+        else:
+            results.append(CheckResult(
+                "audio_channels", "INFO",
+                f"{detail}. Noted only: in a stream of {len(known)} channels, empty channels are common",
+                value=value))
+
+    if dead:
+        names = ", ".join(str(ch) for ch in dead)
+        noun, verb = ("channel", "carries") if len(dead) == 1 else ("channels", "carry")
+        add("DEAD_AUDIO_CHANNEL",
+            f"{s['label']}: {noun} {names} of {len(known)} {verb} no signal for the whole duration while "
+            f"another channel carries sound"
+            + (" (normal for a mono program recorded on one channel)" if warn else ""),
+            {"dead_channels": dead})
+
+    dropouts = {}
+    for ch, iv in (s.get("digital") or {}).items():
+        if ch in dead:
+            continue
+        gone = _at_least(subtract(iv, s["intervals"]), SILENCE_MIN_S)
+        if gone:
+            dropouts[ch] = gone
+    if dropouts:
+        parts = [f"channel {ch} for {sum(b - a for a, b in iv):.1f} s: {describe_intervals(iv, s['duration'])}"
+                 for ch, iv in dropouts.items()]
+        add("AUDIO_CHANNEL_DROPOUT",
+            f"{s['label']}: a channel drops to digital silence (every sample zero) while another carries "
+            f"sound; " + "; ".join(parts),
+            [{"channel": ch, "intervals": [list(i) for i in iv]} for ch, iv in dropouts.items()])
+
+    if not results:
+        results.append(CheckResult("audio_channels", "PASS",
+                                   f"{s['label']}: all {len(known)} channels carry signal, and none drops to "
+                                   f"digital silence for 1 s or longer while another carries sound"))
     return results

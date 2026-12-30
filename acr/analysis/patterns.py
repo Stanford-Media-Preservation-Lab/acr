@@ -206,6 +206,23 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "DEAD_AUDIO_CHANNEL", "WARN", None,
+        "One channel of a stereo stream carries no signal while the other carries sound",
+        "A mono program recorded on one channel (normal for older tapes), or a channel lost to a bad "
+        "cable, a wrong input or an export setting",
+        "If the source is mono, no action is needed; otherwise check the source and consider another "
+        "capture. For access copies, play the live channel on both sides",
+        mode_scope="both",
+    ),
+    Pattern(
+        "AUDIO_CHANNEL_DROPOUT", "WARN", None,
+        "One channel of a stereo stream falls to digital silence (every sample zero) while the other "
+        "carries sound",
+        "A clip with sound on one channel only in an edited program, or a channel lost during capture or export",
+        "Listen at the listed times; if the source has sound there on both channels, capture or export it again",
+        mode_scope="both",
+    ),
+    Pattern(
         "MULTI_VIDEO_STREAM", "WARN", None,
         "Multiple video streams present; one or more may be empty",
         "Consumer tool artifact, or an accidental duplicate stream",
