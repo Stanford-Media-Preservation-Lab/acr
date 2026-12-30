@@ -431,3 +431,15 @@ class TestAspectRatio:
         from acr.analysis.crosscheck import check_aspect_ratio
         assert check_aspect_ratio({"streams": [{"codec_type": "audio"}]})[0].status == "SKIP"
         assert check_aspect_ratio({"streams": [{"codec_type": "video"}]})[0].status == "SKIP"
+
+    def test_nonstandard_pixel_aspect_is_flagged(self):
+        """Test file 21: 320x240 with SAR 7:4 and a consistent DAR of 7:3."""
+        from acr.analysis.crosscheck import check_aspect_ratio
+        (r,) = check_aspect_ratio(self._probe(320, 240, "7:4", "7:3"))
+        assert r.status == "WARN" and r.pattern_id == "NONSTANDARD_PIXEL_ASPECT"
+        assert "7:4" in r.detail
+
+    def test_standard_pixel_aspects_are_not_flagged(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        for sar in ("1:1", "10:11", "12:11", "16:15", "16:11", "40:33", "64:45", "59:54", "118:81", "4:3", "3:2"):
+            assert check_aspect_ratio(self._probe(720, 480, sar))[0].status == "PASS", sar

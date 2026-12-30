@@ -155,6 +155,15 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "NONSTANDARD_PIXEL_ASPECT", "WARN", None,
+        "The sample aspect ratio is not one used by standard video formats",
+        "Usually a muxer or editing tool that wrote a wrong or leftover pixel aspect ratio, so the "
+        "picture is shown stretched (test file: 320x240 flagged 7:4, shown as 21:9); occasionally intentional",
+        "Check how the picture plays and what shape the source had; if the source was square-pixel, a "
+        "remux with a sample aspect ratio of 1:1 fixes the metadata without touching the video",
+        mode_scope="both",
+    ),
+    Pattern(
         "MULTI_VIDEO_STREAM", "WARN", None,
         "Multiple video streams present; one or more may be empty",
         "Consumer tool artifact, or an accidental duplicate stream",

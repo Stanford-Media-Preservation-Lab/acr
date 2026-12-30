@@ -54,6 +54,16 @@ ASPECT_CONFLICT_TOLERANCE = 0.03
 # Outside these bounds a sample or display aspect ratio is not a picture shape anyone intends.
 SAR_PLAUSIBLE = (0.25, 4.0)
 DAR_PLAUSIBLE = (0.4, 3.0)
+# Pixel aspect ratios that standard video formats actually use: square; NTSC 525-line
+# (10:11, 8:9 and the 16:9 forms 40:33, 32:27; ITU variants 59:54 and 118:81); PAL 625-line
+# (12:11, 16:15 and 16:11, 64:45; ITU 54:59); HDV/DVCPRO HD (4:3, 3:2); 2:1 anamorphic film.
+# A SAR near none of these (within 1.5%) is odd for a file whose picture is not film or
+# graphics, and is the usual signature of a stretched picture.
+STANDARD_SARS = (
+    (1, 1), (10, 11), (8, 9), (40, 33), (32, 27), (59, 54), (118, 81),
+    (12, 11), (16, 15), (16, 11), (64, 45), (54, 59), (4, 3), (3, 2), (2, 1),
+)
+SAR_STANDARD_TOLERANCE = 0.015
 
 # File extension -> the ffprobe format_name tokens that count as a match. ffprobe names a
 # whole demuxer family, e.g. "matroska,webm" for .mkv and "mov,mp4,m4a,3gp,3g2,mj2" for
@@ -379,6 +389,16 @@ def check_aspect_ratio(probe: dict) -> list[CheckResult]:
             f"The picture shape from the coded size and sample aspect ratio is {shape:.2f}:1 "
             f"({shown}), outside the range of real video shapes",
             pattern_id="IMPLAUSIBLE_ASPECT_RATIO",
+        ))
+    elif sar is not None and not any(
+        abs(sar - n / d) / (n / d) <= SAR_STANDARD_TOLERANCE for n, d in STANDARD_SARS
+    ):
+        problems.append(CheckResult(
+            "aspect_ratio", "WARN",
+            f"Sample aspect ratio {sar_text} ({sar:.3f}) is not a pixel shape used by standard video "
+            f"formats ({shown}); the picture is shown stretched to {shape:.2f}:1 — check how it plays "
+            f"and what shape the source had",
+            pattern_id="NONSTANDARD_PIXEL_ASPECT",
         ))
     if dar is not None and abs(dar - shape) / shape > ASPECT_CONFLICT_TOLERANCE:
         problems.append(CheckResult(
