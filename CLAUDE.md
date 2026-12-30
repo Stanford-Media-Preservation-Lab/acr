@@ -468,6 +468,23 @@ next time this comes up.
 - Progress inside a long check (for example a percentage during the strict decode, from ffmpeg's
   own progress output). The bar currently shows the file, its clock and the last finished check.
 
+### Checks the test media expects that are not built (2026-12-29)
+
+`acr_test_media/expected_results.tsv` (Michael's test folder, not in the repo) expects these, and acr reports
+each file CLEAN today. Priority not yet chosen; feature freeze is Jan 22.
+- `21_odd_display_aspect.mp4`: DAR/SAR/coded-size conflict (a quick win, data already probed).
+- `13_silent_default_audio_track.mp4`: a silent audio track is the default while another has the program.
+- `20_mkv_no_cues.mkv`: decodes sequentially but seeking is poor (needs a seek probe).
+- `23_audio_all_silent.mp4`, `24_video_all_black.mp4`, `25_black_silent_leader_then_program.mp4`: content
+  checks (peak below a floor for the whole duration; all sampled frames black) that must report a black or
+  silent leader as intervals without calling the file muted or black. ffmpeg `silencedetect`/`blackdetect`
+  are candidates. The expected file says vendor-qc should WARN, accessioned-doc DOCUMENTED.
+- `03_truncated_no_moov.mp4` is FAILED through the generic `ffprobe_probe` failure; the expected pattern name
+  `MISSING_MOOV_ATOM` is not attached because ffprobe fails before the MediaTrace moov check runs.
+- Rows 05, 07, 08 and 17 of that file predate later decisions (strict decode error and checksum mismatch are
+  FAIL, a missing sidecar is FAIL, an unreadable sidecar is WARN, an A/V mismatch over 10% is FAIL) and should
+  be updated to the current rules.
+
 ### Everything else
 
 - Verify `MediaConch/v210_quad_ntsc.xml` against a real 2" Quad delivery
