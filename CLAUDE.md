@@ -51,6 +51,10 @@ Two prior threads fed into this tool's design:
 At **v0.5.1**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Two harmless timing findings are INFO in accessioned-doc (branch `benign-timing-info`, 2026-12-30).** Michael
+  wants good donor files kept out of DOCUMENTED. `VFR_TIMEBASE_ROUNDING` (test file 25) and a single short last
+  frame, `FINAL_FRAME_SHORT` (R03: 0.0003 s against 0.0334 s), found on the first `--full` run of the test media.
+  vendor-qc keeps both as WARN: the short frame is recognized in `modes/accessioned_doc.py`, not in the classifier.
 - **Files with the same name shared one report (fixed on branch `report-names`, 2026-12-30).** Reports were named
   from the stem alone, so `tape1/VTS_01.mov` and `tape2/VTS_01.mp4` overwrote each other, and resume skipped a
   never-examined file as complete with the other file's result. Now `report_path_for` gives the second file
@@ -68,7 +72,9 @@ real local files (see "Verification done so far" below).
   double first: on s16 samples `silencedetect` rounds a -120 dB threshold to 0 and finds nothing. Dead means a
   peak at or below -90 dBFS rather than -inf, because an AC-3 dead channel decodes at about -101 dBFS. Checked
   on generated files (PCM in MOV and MKV, AAC, AC-3, MP2, FLAC) with ffmpeg 6.1.1 and 7.0.2, same results; AC-3
-  dropouts are not detected. Not yet run on real files: count how many real donor files get the dropout WARN.
+  dropouts are not detected. Audio check run on
+  R01-R11/T26 (ffmpeg 4.4.2, 2026-12-30): no dead-channel or dropout WARN on any. No real file with either fault
+  has been tried yet.
 - **Commit recorded in every report (branch `record-commit`, 2026-12-30).** `acr/commit.py`: a checkout or
   editable install asks git (`-dirty` when `acr/` has uncommitted changes); a built copy (pipx) has
   `acr/_commit.py`, written by `setup.py` during the build. JSON `acr_commit`, CSV column `acr_commit`,

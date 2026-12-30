@@ -49,7 +49,7 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
-        "VFR_TIMEBASE_ROUNDING", "WARN", None,
+        "VFR_TIMEBASE_ROUNDING", "WARN", "INFO",
         "Alternating 1001/1002 tick pattern throughout, no large anomalies",
         "Benign QuickTime muxer artifact: video track timescale not a multiple "
         "of 30000 forces alternating tick values at 29.97fps",
@@ -171,6 +171,13 @@ PATTERN_REGISTRY: list[Pattern] = [
         "No repair needed if the shape is the real shape of the recording; check against what is known "
         "about how the file was made, and note it so the frame size is not mistaken for an error later",
         mode_scope="both",
+    ),
+    Pattern(
+        "FINAL_FRAME_SHORT", "INFO", None,
+        "The last video frame is shorter than the others (a single frame, under half the normal length)",
+        "Most likely a trim or export whose end point fell just inside a frame; the picture content is unaffected",
+        "No action required; noted so the report is complete",
+        mode_scope="accessioned_doc",
     ),
     Pattern(
         "DURATION_NOT_DECLARED", "WARN", None,

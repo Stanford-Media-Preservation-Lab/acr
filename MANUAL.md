@@ -181,6 +181,12 @@ container's packet-duration index, no pixel decode) and classifies into:
 - `DROPPED_FRAMES` — anomalous frames distributed throughout — genuine
   capture or transfer failure
 
+**accessioned-doc** reports two harmless cases at **INFO**, so they are recorded but do not make a good file
+`DOCUMENTED`: `TIMEBASE_ROUNDING`, and a single last frame that is under half the normal length
+(`FINAL_FRAME_SHORT`, for example 0.0003 s against 0.0334 s, where a trim ended just inside a frame). In the
+second case `frame_stats.classification` in the JSON still holds the general name `SPIN_DOWN`; the
+`frame_timing` check says what was found. vendor-qc keeps both as WARN.
+
 **vendor-qc** treats this as an actionable verdict (SPIN_DOWN/TIMEBASE_ROUNDING
 → WARN, DROPPED_FRAMES → FAIL, with a recommended remediation). **accessioned-doc**
 only ever reports "VFR detected" generically — it never asserts spin-down vs.
@@ -266,7 +272,8 @@ match one of these; severity is resolved per-mode at report-assembly time.
 | Pattern ID | vendor-qc | accessioned-doc | Cause |
 |---|---|---|---|
 | `VFR_TAIL_ARTIFACT` | WARN | WARN | VTR head spin-down |
-| `VFR_TIMEBASE_ROUNDING` | WARN | WARN | Non-multiple-of-30000 timescale |
+| `VFR_TIMEBASE_ROUNDING` | WARN | INFO | Non-multiple-of-30000 timescale |
+| `FINAL_FRAME_SHORT` | (not used) | INFO | Trim or export ending just inside a frame |
 | `VFR_GENUINE_DROPS` | FAIL | WARN | Dropped frames during capture |
 | `FAKE_10BIT_LSHIFT` | FAIL | WARN | 8-bit source left-shifted to 10-bit (**detector deferred to v1.1**) |
 | `EXTENSION_FORMAT_MISMATCH` | WARN | WARN | Renamed/mislabeled file |
