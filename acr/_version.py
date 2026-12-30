@@ -1,6 +1,6 @@
 """Single source of truth for the acr version."""
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 
 # Month and year of the latest revision, shown in the startup banner like the lab's other tools.
 __release_date__ = "December 2026"
