@@ -279,7 +279,15 @@ match one of these; severity is resolved per-mode at report-assembly time.
 
 ## Output schema
 
-**Per-file JSON** (`<report-dir>/<stem>_qc.json`):
+**Per-file JSON** (`<report-dir>/<stem>_qc.json`). When another file already has that report name (the same
+name in another folder, or with another extension, as on camera cards and discs), the report is
+`<stem>_<8 characters>_qc.json`, where the characters come from the file's full path. The `file` field
+and the CSV's `file_path` and `report_file` columns say which report belongs to which file. Resume reuses a
+report only if it was made for the same full path and the file still has the same size. **Use one
+`--report-dir` per collection:** the default, `./acr_reports`, is in whatever folder acr is started from, so
+runs started from the same place share it, and `summary.csv`, `inventory.csv` and `not_examined.csv` are
+overwritten by each run. Two discs or drives that mount under the same name cannot be told apart by path:
+give each its own report folder. Example:
 ```json
 {
   "tool": "acr v0.1.0",
@@ -363,7 +371,8 @@ The same applies when the file itself goes away: acr notes the file's size and m
 **CSV summary** — one row per file: `filename, mode, [profile,] origin, file_status,
 file_size_bytes, video_codec, width, height, fps_rational, audio_codec,
 audio_sample_rate, frame_analysis_done, anomalous_frame_count,
-anomalous_frame_type, trim_duration_s, matched_patterns, error, acr_commit`.
+anomalous_frame_type, trim_duration_s, matched_patterns, error, acr_commit, file_path,
+report_file`.
 
 ## Key design decisions
 

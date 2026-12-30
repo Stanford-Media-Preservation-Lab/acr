@@ -8,6 +8,7 @@ Extends smpl_qc_v210.py's working to_csv_row()/CSV_COLUMNS pattern with
 from __future__ import annotations
 
 import csv
+import os
 from pathlib import Path
 
 from acr.report.schema import FileReport, human_size
@@ -18,6 +19,7 @@ BASE_CSV_COLUMNS = [
     "audio_codec", "audio_sample_rate",
     "frame_analysis_done", "anomalous_frame_count", "anomalous_frame_type",
     "trim_duration_s", "matched_patterns", "error", "acr_commit",
+    "file_path", "report_file",
 ]
 
 VENDOR_QC_CSV_COLUMNS = BASE_CSV_COLUMNS[:2] + ["profile"] + BASE_CSV_COLUMNS[2:]
@@ -63,6 +65,8 @@ def to_csv_row(report: FileReport) -> dict:
         "matched_patterns": ";".join(report.matched_patterns),
         "error": report.error or "",
         "acr_commit": report.acr_commit or "",
+        "file_path": os.path.abspath(report.path),
+        "report_file": report.report_file or "",
     }
     if report.mode == "vendor_qc":
         row["profile"] = report.profile_name or ""

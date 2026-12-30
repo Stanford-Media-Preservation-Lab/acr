@@ -198,3 +198,59 @@ class TestHumanSize:
         from acr.report.schema import FileReport
         r = FileReport.from_json_dict({"file_size": 5, "checks": []}, tmp_path / "a.mkv")
         assert r.file_size == 5
+
+
+class TestSameNameFiles:
+    """Two files with one name (camera cards, discs) must never share a report."""
+
+    def _write(self, report_dir, path, status="PASS"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists():
+            path.write_bytes(b"x" * 10)
+        r = FileReport(path=path, mode="accessioned_doc", file_size=path.stat().st_size)
+        r.add(CheckResult("c", status, "x"))
+        return write_json_report(r, report_dir), r
+
+    def test_each_file_keeps_its_own_report(self, tmp_path):
+        out, a, b, c = (tmp_path / "reports", tmp_path / "card1/C0001.mov", tmp_path / "card2/C0001.mov",
+                        tmp_path / "card1/C0001.mp4")
+        names = {self._write(out, p, s)[0].name for p, s in ((a, "FAIL"), (b, "PASS"), (c, "WARN"))}
+        assert len(names) == 3 and "C0001_qc.json" in names
+        assert [load_json_report(out, p)["file_status"] for p in (a, b, c)] == ["FAILED", "CLEAN", "DOCUMENTED"]
+        assert all(should_skip_for_resume(out, p) for p in (a, b, c))
+
+    def test_unexamined_file_is_not_skipped_because_a_namesake_was_done(self, tmp_path):
+        out = tmp_path / "reports"
+        self._write(out, tmp_path / "card1/C0001.mov")
+        assert should_skip_for_resume(out, tmp_path / "card2/C0001.mov") is False
+        assert load_json_report(out, tmp_path / "card2/C0001.mov") is None
+
+    def test_rewriting_a_report_does_not_make_a_second_one(self, tmp_path):
+        out, a, b = tmp_path / "reports", tmp_path / "1/x.mov", tmp_path / "2/x.mov"
+        for p in (a, b, b, a):
+            self._write(out, p)
+        assert len(list(out.iterdir())) == 2
+
+    def test_own_report_is_still_found_after_the_namesakes_is_deleted(self, tmp_path):
+        out, a, b = tmp_path / "reports", tmp_path / "1/x.mov", tmp_path / "2/x.mov"
+        self._write(out, a)
+        self._write(out, b)
+        (out / "x_qc.json").unlink()
+        assert should_skip_for_resume(out, b) is True
+
+    def test_different_size_at_the_same_path_is_examined_again(self, tmp_path):
+        out, a = tmp_path / "reports", tmp_path / "disc/VTS_01.VOB"
+        self._write(out, a)
+        a.write_bytes(b"y" * 11)
+        assert should_skip_for_resume(out, a) is False
+
+    def test_relative_and_absolute_paths_are_the_same_file(self, tmp_path, monkeypatch):
+        out = tmp_path / "reports"
+        monkeypatch.chdir(tmp_path)
+        self._write(out, Path("card1/C0001.mov"))
+        assert should_skip_for_resume(out, tmp_path / "card1/C0001.mov") is True
+
+    def test_csv_says_which_file_and_which_report(self, tmp_path):
+        written, r = self._write(tmp_path / "reports", tmp_path / "card1/C0001.mov")
+        row = to_csv_row(r)
+        assert row["file_path"].endswith("card1/C0001.mov") and row["report_file"] == written.name

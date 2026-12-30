@@ -51,6 +51,12 @@ Two prior threads fed into this tool's design:
 At **v0.5.1**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Files with the same name shared one report (fixed on branch `report-names`, 2026-12-30).** Reports were named
+  from the stem alone, so `tape1/VTS_01.mov` and `tape2/VTS_01.mp4` overwrote each other, and resume skipped a
+  never-examined file as complete with the other file's result. Now `report_path_for` gives the second file
+  `<stem>_<hash of full path>_qc.json` (the first keeps the plain name, so old report folders still resume),
+  `load_json_report` returns a report only for the same absolute path, and resume also requires the same file
+  size. JSON `file` is now always absolute; the CSV has `file_path` and `report_file`.
 - **Dead channel and channel dropout (branch `dead-channel`, 2026-12-30).** `audio_channels` check
   (`check_audio_channels` in `content.py`), patterns `DEAD_AUDIO_CHANNEL` and `AUDIO_CHANNEL_DROPOUT`. Michael's
   decisions: gaps of digital silence in *all* channels stay INFO, labeled as digital silence, because edited
