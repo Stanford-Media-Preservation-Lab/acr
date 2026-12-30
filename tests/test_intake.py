@@ -10,7 +10,7 @@ def _make(tmp_path, names):
     for n in names:
         p = tmp_path / n
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(b"x")
+        p.write_bytes(b"\x00\x01media")
 
 
 class TestDiscoverAllFiles:
@@ -78,3 +78,44 @@ def test_write_not_examined(tmp_path):
     lines = out.read_text().splitlines()
     assert lines[0] == "file,reason,file_size_bytes"
     assert lines[1].endswith(f"{REASON_EXTENSION},3")
+
+
+class TestPlainTextSetAside:
+    def test_text_files_without_media_extension_are_set_aside(self, tmp_path):
+        from acr.intake import discover, REASON_TEXT
+        (tmp_path / "expected_results.tsv").write_text("05\tFAILED\tnote\n")
+        (tmp_path / "make_test_media.sh").write_text("#!/bin/bash\necho hi\n")
+        (tmp_path / "notes").write_text("héllo wörld\n")
+        (tmp_path / "clip.mkv").write_bytes(b"\x1aE\xdf\xa3" + b"\x00" * 64)
+        d = discover(tmp_path, None)
+        assert [p.name for p in d.files] == ["clip.mkv"]
+        reasons = {p.name: r for p, r in d.not_examined}
+        assert reasons["expected_results.tsv"] == REASON_TEXT
+        assert reasons["make_test_media.sh"] == REASON_TEXT
+        assert reasons["notes"] == REASON_TEXT
+
+    def test_text_in_a_file_named_as_media_is_still_examined(self, tmp_path):
+        from acr.intake import discover
+        (tmp_path / "broken.mov").write_text("this is not a movie\n")
+        assert [p.name for p in discover(tmp_path, None).files] == ["broken.mov"]
+
+    def test_binary_and_empty_and_unknown_binary_are_examined(self, tmp_path):
+        from acr.intake import discover
+        (tmp_path / "empty.dat").write_bytes(b"")
+        (tmp_path / "blob.bin").write_bytes(bytes(range(256)) * 4)
+        (tmp_path / "latin1.xyz").write_bytes(b"caf\xe9 " * 100)
+        d = discover(tmp_path, None)
+        assert sorted(p.name for p in d.files) == ["blob.bin", "empty.dat", "latin1.xyz"]
+
+    def test_multibyte_character_cut_at_sample_end_is_still_text(self, tmp_path):
+        from acr.intake import is_plain_text
+        data = b"a" * 8191 + "é".encode("utf-8")  # the 2-byte character straddles byte 8192
+        f = tmp_path / "long.txt"
+        f.write_bytes(data)
+        assert is_plain_text(f)
+
+    def test_extension_filtered_scan_is_unchanged(self, tmp_path):
+        from acr.intake import discover, REASON_EXTENSION
+        (tmp_path / "a.tsv").write_text("x\n")
+        d = discover(tmp_path, [".mkv"])
+        assert d.not_examined == [(tmp_path / "a.tsv", REASON_EXTENSION)]

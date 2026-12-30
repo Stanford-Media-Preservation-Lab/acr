@@ -46,6 +46,15 @@ MAX_PLAUSIBLE_FPS = 240.0
 
 FRAME_COUNT_TOLERANCE = 1
 
+# Aspect ratio. A declared display aspect ratio that differs from width x height x sample
+# aspect ratio by more than this share is a conflict between two statements in the same file.
+# 3% is wide enough for the usual NTSC/PAL pixel-aspect variants (10:11 against 8:9 differ by
+# 2.3%) and narrow enough to catch a stretched picture.
+ASPECT_CONFLICT_TOLERANCE = 0.03
+# Outside these bounds a sample or display aspect ratio is not a picture shape anyone intends.
+SAR_PLAUSIBLE = (0.25, 4.0)
+DAR_PLAUSIBLE = (0.4, 3.0)
+
 # File extension -> the ffprobe format_name tokens that count as a match. ffprobe names a
 # whole demuxer family, e.g. "matroska,webm" for .mkv and "mov,mp4,m4a,3gp,3g2,mj2" for
 # every QuickTime/MP4 extension, so the extension itself is often not one of the tokens.
@@ -318,6 +327,72 @@ def check_declared_frame_rate(probe: dict) -> list[CheckResult]:
     return [CheckResult("frame_rate_declared", "PASS", f"avg_frame_rate {text} ({fps:.3f} fps)")]
 
 
+def _ratio(text) -> Optional[float]:
+    """Parse ffprobe's 'N:M' (or 'N/M') ratio text; None when absent, '0:1' or malformed."""
+    if not isinstance(text, str):
+        return None
+    for sep in (":", "/"):
+        if sep in text:
+            a, _, b = text.partition(sep)
+            try:
+                num, den = float(a), float(b)
+            except ValueError:
+                return None
+            return num / den if num > 0 and den > 0 else None
+    return None
+
+
+def check_aspect_ratio(probe: dict) -> list[CheckResult]:
+    """Compare the coded size with the declared sample (SAR) and display (DAR) aspect ratios.
+
+    Three findings, each a WARN: the declared DAR disagrees with width x height x SAR (two
+    statements in the file that cannot both be true, so players disagree on the shape);
+    a SAR outside 0.25-4 or a resulting display shape outside 0.4-3.0 (not a picture anyone
+    intends, e.g. a 4:1 pixel that plays stretched). Unspecified values ('0:1', absent) are
+    not findings: that is how most files without anamorphic video are written.
+    """
+    video_s = [s for s in probe.get("streams", []) if s.get("codec_type") == "video"]
+    if not video_s:
+        return [CheckResult("aspect_ratio", "SKIP", "No video stream")]
+    vs = video_s[0]
+    width, height = to_int(vs.get("width")), to_int(vs.get("height"))
+    if not width or not height:
+        return [CheckResult("aspect_ratio", "SKIP", "Coded width/height not available")]
+
+    sar_text, dar_text = vs.get("sample_aspect_ratio"), vs.get("display_aspect_ratio")
+    sar, dar = _ratio(sar_text), _ratio(dar_text)
+    coded = width / height
+    shape = coded * (sar if sar else 1.0)
+    shown = f"{width}x{height}, SAR {sar_text or 'unspecified'}, DAR {dar_text or 'unspecified'}"
+
+    problems: list[CheckResult] = []
+    if sar is not None and not SAR_PLAUSIBLE[0] <= sar <= SAR_PLAUSIBLE[1]:
+        problems.append(CheckResult(
+            "aspect_ratio", "WARN",
+            f"Sample aspect ratio {sar_text} is not a plausible pixel shape ({shown}); the picture "
+            f"will play stretched or squeezed",
+            pattern_id="IMPLAUSIBLE_ASPECT_RATIO",
+        ))
+    elif not DAR_PLAUSIBLE[0] <= shape <= DAR_PLAUSIBLE[1]:
+        problems.append(CheckResult(
+            "aspect_ratio", "WARN",
+            f"The picture shape from the coded size and sample aspect ratio is {shape:.2f}:1 "
+            f"({shown}), outside the range of real video shapes",
+            pattern_id="IMPLAUSIBLE_ASPECT_RATIO",
+        ))
+    if dar is not None and abs(dar - shape) / shape > ASPECT_CONFLICT_TOLERANCE:
+        problems.append(CheckResult(
+            "aspect_ratio", "WARN",
+            f"Declared display aspect ratio {dar_text} ({dar:.3f}) disagrees with coded size x sample "
+            f"aspect ratio ({shape:.3f}) ({shown}); players that trust one or the other will show a "
+            f"different shape",
+            pattern_id="ASPECT_RATIO_CONFLICT",
+        ))
+    if problems:
+        return problems
+    return [CheckResult("aspect_ratio", "PASS", f"Aspect ratio consistent ({shown}; shape {shape:.3f}:1)")]
+
+
 def check_frame_count_vs_duration(probe: dict) -> list[CheckResult]:
     """Generic version of smpl_qc_v210.py's check_timecode_track(), without
     requiring a tmcd track: compares the video stream's own nb_frames against
@@ -413,6 +488,7 @@ def run_crosscheck(
     results += check_av_duration_sync(probe, av_duration_threshold_s)
     results += check_frame_count_vs_duration(probe)
     results += check_declared_frame_rate(probe)
+    results += check_aspect_ratio(probe)
     results += check_moov_atom(mediatrace_data, format_name)
     results += check_cross_tool_duration(probe, mediainfo_data, av_duration_threshold_s)
     return results

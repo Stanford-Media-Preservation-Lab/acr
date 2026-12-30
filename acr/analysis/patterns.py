@@ -138,6 +138,23 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "ASPECT_RATIO_CONFLICT", "WARN", None,
+        "The declared display aspect ratio disagrees with the coded size times the sample aspect ratio",
+        "Two statements of the picture shape in the same file that cannot both be true, usually from "
+        "an editor or transcoder that changed one and not the other",
+        "Find out the intended shape from the source or the content, then remux with the right "
+        "sample aspect ratio; do not rescale the picture without confirming",
+        mode_scope="both",
+    ),
+    Pattern(
+        "IMPLAUSIBLE_ASPECT_RATIO", "WARN", None,
+        "The sample aspect ratio or the resulting picture shape is not one anyone intends",
+        "Wrong aspect metadata written by a muxer or editing tool; players will stretch or squeeze the picture",
+        "Check how the picture looks in a player and what the source was; a remux with the correct "
+        "sample aspect ratio fixes the metadata without touching the video",
+        mode_scope="both",
+    ),
+    Pattern(
         "MULTI_VIDEO_STREAM", "WARN", None,
         "Multiple video streams present; one or more may be empty",
         "Consumer tool artifact, or an accidental duplicate stream",

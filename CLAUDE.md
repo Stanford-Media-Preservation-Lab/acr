@@ -51,6 +51,7 @@ Two prior threads fed into this tool's design:
 At **v0.5.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Aspect-ratio check and plain-text set-aside (2026-12-29, after 0.5.0, unreleased).** `check_aspect_ratio` (`aspect_ratio`, both modes): declared DAR vs width x height x SAR (3% tolerance, `ASPECT_RATIO_CONFLICT`), implausible SAR (outside 0.25-4) or picture shape (outside 0.4-3.0) (`IMPLAUSIBLE_ASPECT_RATIO`), both WARN; unspecified SAR/DAR (`0:1`, absent) not a finding. Michael chose it as the first unbuilt check (test file 21). Not yet: clean-aperture cropping and rotation side data. `intake.is_plain_text`: in accessioned-doc (no extension filter) a file whose first 8 KiB is NUL-free UTF-8 text and whose extension is not a known media extension is set aside in `not_examined.csv` as `REASON_TEXT` (Michael, 2026-12-29: "set aside by content"). A text file with a media extension is still examined; empty files are examined. A checksum manifest with no matching file (e.g. `checksums.md5`) is now set aside this way instead of examined. Not run on a real collection yet.
 - **Inventory before examination (`md5-sidecars`, 2026-12-29).** Michael wants technicians with a large
   mixed folder to see "what kinds of files do we have?" right after starting a run. `acr/inventory.py`
   runs one ffprobe per file (headers only) after discovery and before any check, writes
@@ -472,7 +473,7 @@ next time this comes up.
 
 `acr_test_media/expected_results.tsv` (Michael's test folder, not in the repo) expects these, and acr reports
 each file CLEAN today. Priority not yet chosen; feature freeze is Jan 22.
-- `21_odd_display_aspect.mp4`: DAR/SAR/coded-size conflict (a quick win, data already probed).
+- `21_odd_display_aspect.mp4`: DAR/SAR/coded-size conflict: BUILT 2026-12-29 (`aspect_ratio`), to be confirmed on the file itself.
 - `13_silent_default_audio_track.mp4`: a silent audio track is the default while another has the program.
 - `20_mkv_no_cues.mkv`: decodes sequentially but seeking is poor (needs a seek probe).
 - `23_audio_all_silent.mp4`, `24_video_all_black.mp4`, `25_black_silent_leader_then_program.mp4`: content
