@@ -19,10 +19,10 @@ from typing import Optional
 from acr.analysis.patterns import get_pattern
 from acr.report.schema import CheckResult
 
-# ffmpeg filter settings. -60 dB is ffmpeg's own default for silencedetect and sits above
-# digital silence and well below program; analog noise floors can be higher than this,
-# in which case a "silent" analog track is not called silent (the safe direction).
-SILENCE_NOISE_DB = -60
+# ffmpeg filter settings. -50 dB (Michael, 2026-12-30): the noise floor of the poor analog
+# tapes the lab digitizes sits above ffmpeg's default of -60 dB, so a "silent" analog track
+# would not be called silent at -60. Every sample must stay under this level for SILENCE_MIN_S.
+SILENCE_NOISE_DB = -50
 SILENCE_MIN_S = 1.0
 BLACK_MIN_S = 1.0
 BLACK_PIC_TH = 0.98
