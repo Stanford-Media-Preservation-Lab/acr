@@ -76,6 +76,58 @@ def parse_silence(stderr: str, total: Optional[float] = None) -> list[Interval]:
     return [(a, b) for a, b in out if b > a]
 
 
+_ASTATS_KEYS = {
+    "Peak level dB": "peak_db",
+    "RMS level dB": "rms_db",
+    "RMS peak dB": "rms_peak_db",
+    "RMS trough dB": "rms_trough_db",
+}
+_ASTATS_LINE = re.compile(r"\]\s*(Channel:\s*(\d+)|Overall|(Peak level dB|RMS level dB|RMS peak dB|RMS trough dB):\s*(\S+))\s*$")
+
+
+def _db(text: str) -> Optional[float]:
+    """A dB figure from astats; -inf (digital silence) and anything unreadable become None."""
+    try:
+        v = float(text)
+    except ValueError:
+        return None
+    return None if v in (float("inf"), float("-inf")) or v != v else round(v, 2)
+
+
+def parse_astats(stderr: str) -> dict:
+    """Levels from ffmpeg's astats summary: {'overall': {...}, 'channels': [{'channel': n, ...}]}.
+
+    peak_db is the highest sample (dBFS); rms_db the overall RMS (the average level);
+    rms_peak_db / rms_trough_db the loudest and quietest RMS windows. None means no signal
+    (-inf: digital silence). Empty dict when astats printed nothing.
+    """
+    overall: dict = {}
+    channels: list[dict] = []
+    current: Optional[dict] = None
+    for line in stderr.splitlines():
+        m = _ASTATS_LINE.search(line)
+        if not m:
+            continue
+        if m.group(2):
+            current = {"channel": int(m.group(2))}
+            channels.append(current)
+        elif m.group(1) == "Overall":
+            current = overall
+        elif current is not None and m.group(3):
+            key = _ASTATS_KEYS[m.group(3)]
+            current.setdefault(key, _db(m.group(4)))
+    return {"overall": overall, "channels": channels} if overall or channels else {}
+
+
+def _level_text(levels: dict) -> str:
+    o = (levels or {}).get("overall") or {}
+    if not o:
+        return ""
+    peak, rms = o.get("peak_db"), o.get("rms_db")
+    fmt = lambda v: "no signal" if v is None else f"{v:.1f} dBFS"
+    return f"peak {fmt(peak)}, average (RMS) {fmt(rms)}"
+
+
 def parse_black(stderr: str) -> list[Interval]:
     """Black intervals from blackdetect log lines."""
     return [(float(a), float(b)) for a, b in _BLACK.findall(stderr) if float(b) > float(a)]
@@ -149,6 +201,10 @@ def check_audio_content(streams: list[dict], mode: str) -> list[CheckResult]:
     when another does, the finding is that the *default* stream is the silent one.
     """
     results: list[CheckResult] = []
+
+    def value(s: dict) -> dict:
+        return {"silent_intervals": [list(i) for i in s["intervals"]], **(s.get("levels") or {})}
+
     for s in streams:
         s["empty"] = s["duration"] > 0 and coverage(s["intervals"], s["duration"]) >= EMPTY_COVERAGE
     audible = [s for s in streams if not s["empty"]]
@@ -162,25 +218,31 @@ def check_audio_content(streams: list[dict], mode: str) -> list[CheckResult]:
             results.append(CheckResult(
                 "audio_content", pattern.severity_for_mode(mode),
                 f"{s['label']}: silent for {coverage(iv, total):.0%} of its {_clock(total)} "
-                f"(nothing above {SILENCE_NOISE_DB} dB); no program audio was found",
-                value=[list(i) for i in iv], pattern_id=pattern.pattern_id,
+                f"(nothing above {SILENCE_NOISE_DB} dB); no program audio was found"
+                + (f" ({_level_text(s.get('levels'))})" if s.get("levels") else ""),
+                value=value(s), pattern_id=pattern.pattern_id,
             ))
         elif s["empty"]:
             results.append(CheckResult(
                 "audio_content", "INFO",
-                f"{s['label']}: silent throughout; another audio stream carries sound",
-                value=[list(i) for i in iv],
+                f"{s['label']}: silent throughout; another audio stream carries sound"
+                + (f" ({_level_text(s.get('levels'))})" if s.get("levels") else ""),
+                value=value(s),
             ))
         elif iv:
             results.append(CheckResult(
                 "audio_content", "INFO",
                 f"{s['label']}: silent for {sum(b - a for a, b in iv):.1f} s of {_clock(total)}: "
-                f"{describe_intervals(iv, total)} (sound is present outside these intervals)",
-                value=[list(i) for i in iv],
+                f"{describe_intervals(iv, total)} (sound is present outside these intervals)"
+                + (f"; {_level_text(s.get('levels'))}" if s.get("levels") else ""),
+                value=value(s),
             ))
         else:
-            results.append(CheckResult("audio_content", "PASS",
-                                       f"{s['label']}: no silent intervals of 1 s or longer"))
+            results.append(CheckResult(
+                "audio_content", "PASS",
+                f"{s['label']}: no silent intervals of 1 s or longer"
+                + (f"; {_level_text(s.get('levels'))}" if s.get("levels") else ""),
+                value=value(s) if s.get("levels") else None))
     default = next((s for s in streams if s["default"]), streams[0] if streams else None)
     if default is not None and default["empty"] and audible and len(streams) > 1:
         pattern = get_pattern("DEFAULT_AUDIO_SILENT")

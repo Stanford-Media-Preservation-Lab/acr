@@ -38,6 +38,7 @@ class BatchConfig:
     inventory: bool = True
     exclude: list = field(default_factory=list)  # file names/patterns the operator set aside (--exclude)
     assume_yes: bool = False  # do not stop for Y/N after the inventory
+    detect_black_video: bool = False  # opt-in full video decode looking for black picture
     origin: Optional[str] = None  # where the files came from; one of ORIGIN_CHOICES, recorded in every report
 
 

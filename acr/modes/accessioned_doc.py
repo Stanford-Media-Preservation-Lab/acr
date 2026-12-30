@@ -135,11 +135,13 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
             raise
         except Exception as e:
             report.add(check_not_performed("essence_null_pass", "null-pass check", e))
-        try:
-            report.add_all(ffmpeg_content.check_content(path, probe, "accessioned_doc"))
-        except ToolFailure:
-            raise
-        except Exception as e:
-            report.add(check_not_performed("content_scan", "black/silence scan", e))
+
+    try:
+        report.add_all(ffmpeg_content.check_content(
+            path, probe, "accessioned_doc", detect_black_video=config.batch.detect_black_video))
+    except ToolFailure:
+        raise
+    except Exception as e:
+        report.add(check_not_performed("content_scan", "audio/black scan", e))
 
     return report

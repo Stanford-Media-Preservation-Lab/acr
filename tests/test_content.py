@@ -121,3 +121,54 @@ class TestDecodedDuration:
         assert content.parse_decoded_duration("time=01:02:03.50") == 3723.5
         assert content.parse_decoded_duration("no progress here") is None
         assert content.parse_decoded_duration("time=00:00:00.00") is None
+
+
+ASTATS_LOG = """\
+[Parsed_astats_1 @ 0x1] Channel: 1
+[Parsed_astats_1 @ 0x1] Peak level dB: -17.725184
+[Parsed_astats_1 @ 0x1] RMS level dB: -23.169017
+[Parsed_astats_1 @ 0x1] RMS peak dB: -21.068889
+[Parsed_astats_1 @ 0x1] RMS trough dB: -inf
+[Parsed_astats_1 @ 0x1] Channel: 2
+[Parsed_astats_1 @ 0x1] Peak level dB: -inf
+[Parsed_astats_1 @ 0x1] RMS level dB: -inf
+[Parsed_astats_1 @ 0x1] Overall
+[Parsed_astats_1 @ 0x1] Peak level dB: -17.725184
+[Parsed_astats_1 @ 0x1] RMS level dB: -26.1
+[Parsed_astats_1 @ 0x1] RMS peak dB: -21.068889
+[Parsed_astats_1 @ 0x1] RMS trough dB: -inf
+[Parsed_astats_1 @ 0x1] Number of samples: 384000
+"""
+
+
+class TestAstats:
+    def test_overall_and_per_channel_levels(self):
+        lv = content.parse_astats(ASTATS_LOG)
+        assert lv["overall"] == {"peak_db": -17.73, "rms_db": -26.1, "rms_peak_db": -21.07, "rms_trough_db": None}
+        assert [c["channel"] for c in lv["channels"]] == [1, 2]
+        assert lv["channels"][0]["rms_db"] == -23.17
+        assert lv["channels"][1]["peak_db"] is None  # -inf: digital silence on that channel
+
+    def test_no_astats_output_is_empty(self):
+        assert content.parse_astats("Stream #0:1: Audio: aac") == {}
+
+    def test_levels_appear_in_the_detail_and_the_json_value(self):
+        lv = content.parse_astats(ASTATS_LOG)
+        s = _s("a0", [], True)
+        s["levels"] = lv
+        (r,) = content.check_audio_content([s], "accessioned_doc")
+        assert r.status == "PASS" and "peak -17.7 dBFS" in r.detail and "average (RMS) -26.1 dBFS" in r.detail
+        assert r.value["overall"]["rms_db"] == -26.1 and r.value["silent_intervals"] == []
+
+    def test_all_silent_stream_reports_no_signal(self):
+        s = _s("a0", [(0, 10)], True)
+        s["levels"] = {"overall": {"peak_db": None, "rms_db": None}, "channels": []}
+        (r,) = content.check_audio_content([s], "accessioned_doc")
+        assert r.pattern_id == "AUDIO_ALL_SILENT" and "no signal" in r.detail
+
+    def test_value_is_json_serializable(self):
+        import json
+        s = _s("a0", [(0, 3)], True)
+        s["levels"] = content.parse_astats(ASTATS_LOG)
+        (r,) = content.check_audio_content([s], "accessioned_doc")
+        json.dumps(r.value)
