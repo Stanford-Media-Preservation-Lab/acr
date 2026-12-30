@@ -239,3 +239,44 @@ class TestExclude:
         f = tmp_path / "x.mkv"; f.write_bytes(b"x")
         d = discover(f, [".mkv"], exclude=["x.mkv"])
         assert d.files == [] and len(d.not_examined) == 1
+
+
+class TestSummaryBreakdown:
+    def _report(self, status_checks):
+        from acr.report.schema import FileReport, CheckResult
+        r = FileReport(path=Path("x.mp4"), mode="accessioned_doc", overall_status="PASS")
+        for name, st, pat in status_checks:
+            r.add(CheckResult(name, st, "d", pattern_id=pat))
+        return r
+
+    def test_only_missing_sidecar(self):
+        from acr.cli import only_missing_sidecar
+        r = self._report([("checksum_sidecar", "FAIL", "CHECKSUM_SIDECAR_MISSING"),
+                          ("extension_format_match", "WARN", "EXTENSION_FORMAT_MISMATCH")])
+        assert only_missing_sidecar(r) is True
+
+    def test_other_failure_alongside_is_not_counted(self):
+        from acr.cli import only_missing_sidecar
+        r = self._report([("checksum_sidecar", "FAIL", "CHECKSUM_SIDECAR_MISSING"),
+                          ("essence_null_pass_strict", "FAIL", None)])
+        assert only_missing_sidecar(r) is False
+
+    def test_mismatch_is_not_missing(self):
+        from acr.cli import only_missing_sidecar
+        r = self._report([("checksum_sidecar", "FAIL", "CHECKSUM_MISMATCH")])
+        assert only_missing_sidecar(r) is False
+
+    def test_clean_file_is_not_counted(self):
+        from acr.cli import only_missing_sidecar
+        assert only_missing_sidecar(self._report([("x", "PASS", None)])) is False
+
+    def test_summary_line(self, caplog):
+        import logging
+        from acr.cli import _summarize
+        a = self._report([("checksum_sidecar", "FAIL", "CHECKSUM_SIDECAR_MISSING")])
+        b = self._report([("essence_null_pass_strict", "FAIL", None)])
+        log = logging.getLogger("sumtest")
+        with caplog.at_level(logging.INFO, logger="sumtest"):
+            _summarize([a, b], log, Path("s.csv"))
+        text = "\n".join(caplog.messages)
+        assert "FAILED      : 2  (1 only because no checksum sidecar was present)" in text

@@ -1,7 +1,7 @@
 """Startup banner, in the same form as the lab's other tools (vdg, srd).
 
     Stanford Media Preservation Lab
-    Accession Condition Report, v0.4.0, December 2026
+    Accession Condition Report, v0.5.0, December 2026
     ----
     ----
 """

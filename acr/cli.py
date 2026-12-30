@@ -150,17 +150,34 @@ def _build_batch_config(args: argparse.Namespace, extensions: Optional[list[str]
     )
 
 
+def only_missing_sidecar(report) -> bool:
+    """True when the file is FAILED/BLOCKING and every failing check is the missing checksum sidecar.
+
+    Such a file may be fine in itself; it fails because nothing ties it to a checksum recorded by the
+    sender. The summary counts these separately so they are not mistaken for damaged files.
+    """
+    if report.file_status not in ("FAILED", "BLOCKING"):
+        return False
+    failing = [c for c in report.checks if c.status == "FAIL"]
+    return bool(failing) and all(c.pattern_id == "CHECKSUM_SIDECAR_MISSING" for c in failing)
+
+
 def _summarize(reports, log, csv_path: Path) -> int:
     counts: dict[str, int] = {}
+    sidecar_only: dict[str, int] = {}
     for r in reports:
         counts[r.file_status] = counts.get(r.file_status, 0) + 1
+        if only_missing_sidecar(r):
+            sidecar_only[r.file_status] = sidecar_only.get(r.file_status, 0) + 1
 
     log.info("=" * 60)
     log.info("SUMMARY")
     log.info(f"  Files processed: {len(reports)}")
     for status in FILE_STATUS_ORDER:
         if counts.get(status):
-            log.info(f"    {status:<12}: {counts[status]}")
+            extra = (f"  ({sidecar_only[status]} only because no checksum sidecar was present)"
+                     if sidecar_only.get(status) else "")
+            log.info(f"    {status:<12}: {counts[status]}{extra}")
     if counts.get("TOOL_FAILURE"):
         log.info("  TOOL_FAILURE files were NOT examined (a tool failed or crashed); "
                  "fix the problem and rerun, and they will be retried.")

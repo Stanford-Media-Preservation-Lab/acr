@@ -48,7 +48,7 @@ Two prior threads fed into this tool's design:
 
 ## Current state
 
-At **v0.4.0**. Both modes are implemented end-to-end and verified against
+At **v0.5.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
 - **Inventory before examination (`md5-sidecars`, 2026-12-29).** Michael wants technicians with a large
@@ -71,7 +71,7 @@ real local files (see "Verification done so far" below).
   `file_size_bytes`. Decimal units (1 GB = 1,000,000,000 bytes, as the macOS Finder shows them), not
   binary; bytes stay the value for machines. Old reports without the field still load.
 - **Startup banner (`md5-sidecars`, 2026-12-29).** Same form as vdg (read from its source):
-  `Stanford Media Preservation Lab` / `Accession Condition Report, v0.4.0, December 2026` / `----` /
+  `Stanford Media Preservation Lab` / `Accession Condition Report, v0.5.0, December 2026` / `----` /
   `----`, colored only on a terminal. Printed at the start of every command (not for `-h` or
   `--version`) and written at the top of each log file. `acr/banner.py`; the month and year are
   `__release_date__` in `_version.py` and must be updated with each release.
@@ -139,6 +139,19 @@ real local files (see "Verification done so far" below).
   sound like an instruction to reject (he is the one who decides what is accessioned). Every
   FAILED/BLOCKING file carries a `remediation` list. A check that should have run but could not
   is a WARN, not a SKIP, so such a file cannot be CLEAN; SKIP means "does not apply".
+
+- **v0.5.0 (2026-12-29): everything built on `md5-sidecars`, merged to `main`.** Michael chose to bump
+  from 0.4.0 because reports stamped 0.4.0 had come from several different code states, and a report must
+  trace to the exact tool that made it. New since 0.4.0: checksum sidecar verification via checksum-tools
+  (`--no-checksum-check`, `--require-sidecars`, `--sidecar-extension`, `missing_checksums.csv`), bundled
+  profiles and MediaConch policies installed with the package, Matroska stream durations and trim point from
+  packet timestamps, `FINAL_FRAME_STRETCH` as INFO, running-file progress bar, startup banner, human-readable
+  file size, inventory with `inventory.csv` and the `[y/n]` question (`-y/--yes`, `--no-inventory`),
+  `--exclude`, TOOL_FAILURE when a file vanishes or changes during its examination, and a summary line
+  that separates files FAILED/BLOCKING only for a missing sidecar (`cli.only_missing_sidecar`).
+  Test media check (`acr_test_media`, 2026-12-29): 16 of 25 rows of `expected_results.tsv` match; 4 differ
+  because later decisions superseded the file (05, 07, 08, 17); 5 need checks not built yet (13, 20, 21, 23,
+  24 — see "Planned future work").
 
 - **v0.4.0: rename sqc → acr (no feature changes).**
   - Package, console script, `bin/` wrapper, default report folder
