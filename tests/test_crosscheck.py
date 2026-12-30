@@ -407,6 +407,23 @@ class TestAspectRatio:
             h = 486 if sar in ("10:11", "40:33") else 480
             assert check_aspect_ratio(self._probe(720, h, sar, dar))[0].status == "PASS", (sar, dar)
 
+    def test_full_width_sd_rasters_at_standard_pixel_aspects_pass(self):
+        # Real file: v210 PAL 720x576, SAR 787:720, DAR 787:576 (1.366:1) was flagged as an odd shape
+        from acr.analysis.crosscheck import check_aspect_ratio
+        for w, h, sar, dar in (
+            (720, 576, "787:720", "787:576"), (720, 576, "59:54", None), (720, 576, "12:11", None),
+            (720, 480, "10:11", None), (720, 486, "10:11", None),
+            (720, 576, "16:11", None), (720, 480, "40:33", None), (720, 576, "118:81", None),
+        ):
+            assert check_aspect_ratio(self._probe(w, h, sar, dar))[0].status == "PASS", (w, h, sar)
+
+    def test_odd_shape_near_the_sd_shapes_is_still_flagged(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        # 1.38:1 and 1.40:1 sit beside the SD shapes (1.364, 1.366) but match none of them
+        for w, h in ((690, 500), (700, 500)):
+            (r,) = check_aspect_ratio(self._probe(w, h, "1:1", None))
+            assert r.status == "WARN" and r.pattern_id == "NONSTANDARD_DISPLAY_ASPECT", (w, h)
+
     def test_dar_that_disagrees_with_sar_is_a_conflict(self):
         from acr.analysis.crosscheck import check_aspect_ratio
         (r,) = check_aspect_ratio(self._probe(720, 480, "1:1", "16:9"))

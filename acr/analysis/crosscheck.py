@@ -73,6 +73,17 @@ STANDARD_SHAPES = tuple(sorted({
     2.0, 2.2, 2.35, 2.39, 2.4, 7 / 3,
 } | {1 / x for x in (5 / 4, 4 / 3, 3 / 2, 16 / 10, 16 / 9, 5 / 3, 2.0, 7 / 3)}))
 SHAPE_STANDARD_TOLERANCE = 0.015
+# Standard-definition rasters (720 samples wide, 480/486/576 lines) at the standard pixel
+# aspects show at shapes such as 1.364:1 (PAL 59:54 and 12:11, NTSC 10:11) or 1.82:1 (anamorphic
+# 16:9), which are not on the list above but are what real SD transfers have. They are matched
+# tightly (0.3%) so a hand-cropped shape just beside them is still noticed.
+SD_RASTER_SHAPES = tuple(sorted({
+    720 * n / d / h for h, n, d in (
+        (480, 10, 11), (480, 40, 33), (486, 10, 11), (486, 40, 33),      # NTSC 4:3 and 16:9
+        (576, 59, 54), (576, 12, 11), (576, 118, 81), (576, 16, 11),     # PAL 4:3 and 16:9
+    )
+}))
+SD_SHAPE_TOLERANCE = 0.003
 
 # File extension -> the ffprobe format_name tokens that count as a match. ffprobe names a
 # whole demuxer family, e.g. "matroska,webm" for .mkv and "mov,mp4,m4a,3gp,3g2,mj2" for
@@ -436,7 +447,10 @@ def check_aspect_ratio(probe: dict) -> list[CheckResult]:
             f"and what shape the source had",
             pattern_id="NONSTANDARD_PIXEL_ASPECT",
         ))
-    elif not any(abs(shown_shape - std) / std <= SHAPE_STANDARD_TOLERANCE for std in STANDARD_SHAPES):
+    elif not (
+        any(abs(shown_shape - std) / std <= SHAPE_STANDARD_TOLERANCE for std in STANDARD_SHAPES)
+        or any(abs(shown_shape - std) / std <= SD_SHAPE_TOLERANCE for std in SD_RASTER_SHAPES)
+    ):
         problems.append(CheckResult(
             "aspect_ratio", "WARN",
             f"The picture is shown at {shown_shape:.3f}:1 ({shown}), which is not a common video or screen "
