@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from acr.analysis import custody
 from acr.analysis.crosscheck import run_crosscheck
 from acr.analysis.audio_gaps import check_audio_timestamp_gaps
 from acr.analysis.frame_timing import classify_frame_timing
@@ -40,6 +41,18 @@ def _interpret_frame_stats(stats) -> list[CheckResult]:
             pattern_id=pattern.pattern_id,
         )]
 
+    if stats.classification == "FINAL_FRAME_STRETCH":
+        pattern = get_pattern("FINAL_FRAME_STRETCH")
+        _, last = stats.anomalous_positions[0]
+        return [CheckResult(
+            "frame_timing", "INFO",
+            f"The last frame is stretched: {last:.3f}s against {stats.expected_duration:.3f}s for the "
+            f"others ({stats.anomalous_count} frame of {stats.total_frames}); nothing else in the "
+            f"timing is irregular. Noted, not treated as a fault"
+            + (f"; the frame starts at {stats.trim_duration_s:.3f}s" if stats.trim_duration_s is not None else ""),
+            value=stats.trim_duration_s, pattern_id=pattern.pattern_id,
+        )]
+
     # SPIN_DOWN or DROPPED_FRAMES: accessioned-doc doesn't assume tape-capture
     # semantics for arbitrary donor material (raw camera cards, edited masters
     # may have legitimately intentional VFR) — surface as generic detail only.
@@ -58,6 +71,9 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
     if report.file_size == 0:
         report.add(CheckResult("file_not_empty", "FAIL", "File is empty (0 bytes)"))
         return report
+
+    if config.batch.checksum_check:
+        report.add_all(custody.check_checksum_sidecar(path, "accessioned_doc", config.batch.sidecar_extension))
 
     try:
         probe, probe_stderr = ffprobe.probe_file(path)
@@ -96,8 +112,8 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
 
     if config.batch.full:
         try:
-            durations = ffprobe.get_packet_durations(path)
-            stats = classify_frame_timing(durations)
+            pts, durations = ffprobe.get_video_packet_timing(path)
+            stats = classify_frame_timing(durations, pts=pts)
             report.frame_stats = stats
             report.add_all(_interpret_frame_stats(stats))
         except ToolFailure:

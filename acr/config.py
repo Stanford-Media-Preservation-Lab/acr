@@ -7,6 +7,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+# Policy profiles and MediaConch policies are installed with the package, so they are found
+# no matter which folder acr is run from.
+DATA_DIR = Path(__file__).resolve().parent / "data"
+DEFAULT_PROFILES_DIR = DATA_DIR / "profiles"
+DEFAULT_MEDIACONCH_DIR = DATA_DIR / "MediaConch"
+
 
 
 # Where a file came from. The labels are meant to be easy to change (Emma/Geoff/the
@@ -26,6 +32,12 @@ class BatchConfig:
     resume: bool = True
     full: bool = False  # frame-level packet timing analysis
     tool_versions: dict = field(default_factory=dict)  # filled in by the pre-flight check
+    checksum_check: bool = True  # verify each file against its checksum sidecar
+    require_sidecars: bool = False  # stop before examining anything if a sidecar is missing
+    sidecar_extension: str = ".md5"
+    inventory: bool = True
+    exclude: list = field(default_factory=list)  # file names/patterns the operator set aside (--exclude)
+    assume_yes: bool = False  # do not stop for Y/N after the inventory
     origin: Optional[str] = None  # where the files came from; one of ORIGIN_CHOICES, recorded in every report
 
 

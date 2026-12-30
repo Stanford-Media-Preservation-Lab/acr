@@ -19,6 +19,10 @@ from pathlib import Path
 def setup_logging(log_path: Path, logger_name: str = "acr") -> logging.Logger:
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
+    from acr.banner import banner_text
+    with open(log_path, "a", encoding="utf-8") as f:
+        f.write(banner_text())
+
     log = logging.getLogger(logger_name)
     log.setLevel(logging.DEBUG)
     log.handlers.clear()

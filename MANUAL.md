@@ -18,8 +18,8 @@ acr/
 │   ├── analysis/                      # crosscheck, frame timing, pattern registry
 │   ├── modes/                          # vendor_qc.py, accessioned_doc.py orchestration
 │   └── report/                          # schema, CSV, JSON writer
-├── profiles/                # bundled policy profile TOML files
-├── MediaConch/               # MediaConch policy XML files (referenced by profiles)
+├── (acr/data/profiles/      # bundled policy profile TOML files, installed with acr)
+├── (acr/data/MediaConch/    # MediaConch policy XML files (referenced by profiles))
 └── tests/
 ```
 
@@ -80,6 +80,10 @@ acr accessioned-doc [options] INPUT
 
 By default **every file** under the input folder is examined, whatever its extension (donor material is heterogeneous, and a file with no extension or an unexpected one must not be missed). Only operating-system housekeeping files (`.DS_Store`, `._*` AppleDouble files, `Thumbs.db`, `.Spotlight-V100`, and similar) are set aside. A file that is not media at all (a `.txt` or `.xml` sidecar) is probed like any other and reported as an ffprobe failure. Pass `--extensions` to restrict the scan; vendor-qc's default list comes from the profile.
 
+**Inventory:** before any file is examined, acr reads the basic attributes of every file (one ffprobe call each, headers only, nothing is decoded) and shows what is in the collection: a table of the files (up to 50 files) and, always, a "KINDS OF FILES" summary grouped by container, video and audio attributes, with the files ffprobe could not read named. The details for every file are written to `<report-dir>/inventory.csv` (size in bytes and in KB/MB/GB, container, duration, video codec, dimensions, frame rate, audio codec, channels, sample rate). The line after the summary says how long the scan took (for example `Read basic attributes of 31 file(s) in 4 s`), which shows whether reading each file twice (once here, once when it is examined) is worth avoiding on slow storage. `--no-inventory` skips it. On a terminal, acr then stops and asks `Examine these N file(s)? [y/n]:` and waits: `y` starts the examination, `n` (or Ctrl-C) ends the run with nothing examined and `inventory.csv` left in the report folder. There is no default answer, so pressing Enter just asks again. `-y`/`--yes` skips the question. When there is no terminal (scheduled or piped runs) acr never asks and goes straight on, so an unattended run cannot hang waiting. `--no-inventory` also removes the question.
+
+**Excluding files:** `--exclude NAME` sets a file aside on purpose (a file name, a path relative to the input folder, or a wildcard such as `'*_hd_*.mkv'`; repeat the option for more). Excluded files are not examined, not inventoried, and are listed in `not_examined.csv` with the reason `excluded by operator (--exclude)`, so the report folder shows the file was set aside deliberately. A name that matches no file is reported as a warning so a typo cannot pass as success. Use it for files you will examine later under a different profile, or a very large file you do not want to re-run now.
+
 **Files not examined:** every file a directory scan passes over (wrong extension, or system file) is listed with the reason in `<report-dir>/not_examined.csv`, and the log gives the count. The report folder itself is never scanned.
 
 ### `acr check-tools`
@@ -88,7 +92,7 @@ By default **every file** under the input folder is examined, whatever its exten
 acr check-tools
 ```
 
-Checks that ffmpeg, ffprobe, MediaInfo, MediaConch and ExifTool are installed and
+Checks that ffmpeg, ffprobe, MediaInfo, MediaConch, ExifTool and checksum-tools are installed and
 actually start, prints each version, and runs a small ffmpeg/ffprobe self-test
 (encode, probe and decode a 0.2 s test clip). Exit code 0 if everything works, 3 if
 not. Run it on each workstation before a batch, and after any `brew upgrade` or `apt upgrade`.
@@ -100,6 +104,8 @@ examined**. The tool versions found are recorded in every report (`tool_versions
 ## Check catalog
 
 Decode failures are summarized, not pasted: the `essence_null_pass_*` details group ffmpeg's messages by component and text (memory addresses removed), count them, and show the most frequent first, for example `500 message(s), 1 distinct: prores: invalid frame header (x500)`. Harmless notes such as "Guessed Channel Layout" are ignored. A 0-byte file fails `file_not_empty`.
+
+**`checksum_sidecar`** (both modes, on by default; `--no-checksum-check` turns it off): verifies the file against the checksum its sender recorded, so the report describes the file that was delivered and, later, the one in SDR. Each file is checked against `<filename>.md5` next to it (a symlinked file is checked against the sidecar next to the real file; `--sidecar-extension` changes `.md5`), with the lab's `checksum-tools`, which reads the common sidecar layouts (`hash  name`, `hash *name`, BSD `MD5 (name) = hash`, a bare hash, FastSum). The file is read once in full, so this adds a pass over the drive. A **mismatch** is a FAIL in both modes (`CHECKSUM_MISMATCH`: this is not the file the checksum describes). A **missing sidecar** is a FAIL in both modes (`CHECKSUM_SIDECAR_MISSING`): the lab's procedure is to generate sidecars for collections received without them before running acr, so a missing one means that step was skipped. Note what a lab-generated sidecar proves: that the file is unchanged since the lab generated it, not since the donor made it. A sidecar acr cannot read is a WARN saying the check was not performed. Before any file is examined, the files without sidecars are listed in the log and in `missing_checksums.csv` in the report folder, so you find out in seconds, not after hours; `--require-sidecars` stops the run (exit code 4, nothing examined) when any is missing. A `.md5` next to its file is set aside, not probed as media, and listed in `not_examined.csv` as "checksum sidecar for <file>". acr checks the file against the sidecar at the time it runs; it cannot see what SDR holds, so SDR's own fixity at accessioning is what closes the loop.
 
 **`audio_timestamp_gaps`** (`--full`, both modes): reads each audio stream's packet timestamps (no decoding) and finds places where a packet starts more than 5 ms after the previous one ends. A capture can drop chunks of audio while video keeps running; the file still decodes, and container, codec and MediaConch checks pass, but audio samples are missing from the master, so any derivative that lays samples end to end (a transcode to MP4) loses sync after the first gap. The result names the audio stream, the number of gaps, the total missing time, and up to four bursts with their time ranges; it notes when every gap is a whole number of video frames, which points to the capture side. WARN (`AUDIO_TIMESTAMP_GAPS`), so an accessioned-doc file with only this finding is DOCUMENTED; raising it to a FAIL (FAILED / BLOCKING) is a per-pattern setting if the lab decides it should be. Matroska timestamps are rounded to 1 ms, so the 5 ms tolerance keeps rounding from reading as gaps. Overlaps are counted but not flagged on their own; when overlaps are about as common as gaps (R09's audio: 36,583 gaps and 60,787 overlaps) the timestamps themselves are unreliable, so the check is a `SKIP` that says so and points to `packet_timestamp_order`, instead of claiming missing audio.
 
@@ -130,6 +136,13 @@ container's packet-duration index, no pixel decode) and classifies into:
 - `TIMEBASE_ROUNDING` — two duration values differing by a tiny amount, no
   large anomalies (benign QuickTime muxer artifact; broadly applicable to
   any 29.97fps QuickTime file, not tied to any particular source equipment)
+- `FINAL_FRAME_STRETCH` — exactly one anomalous frame, and it is the very last frame, lasting
+  longer than normal but no more than 3x (`final_frame_max_ratio`). This is reported as **INFO** in
+  both modes, so it is written into the report but does not change the file's status (PASS / CLEAN).
+  Michael's decision (2026-12-28): it is how a capture that was stopped and finalized ends (seen on
+  an FFV1/MKV vendor delivery, last frame 0.067 s against 0.033 s) and does not harm a transcode.
+  Two or more odd frames at the end, a last frame longer than 3x, or a stretched frame anywhere else
+  are still reported as below. `trim_duration_s` is the timestamp of that frame
 - `SPIN_DOWN` — anomalous frames confined to the tail (`spin_down_zone`
   fraction through the file or later). The name and default profile values
   come from one specific cause (a VTR transport decelerating at end of
@@ -243,6 +256,7 @@ match one of these; severity is resolved per-mode at report-assembly time.
   "timestamp": "...",
   "file": "...",
   "file_size": 12345,
+  "file_size_human": "12.35 KB",
   "origin": "vendor",
   "file_status": "WARNING",
   "worst_check_status": "WARN",
@@ -303,6 +317,8 @@ the file is not examined and is retried on the next run. Because a decoder
 crash on a damaged file looks the same as a crash caused by a broken install, acr
 reports both as "could not finish examining this file", and does not call the file
 good or bad.
+
+The same applies when the file itself goes away: acr notes the file's size and modification time before examining it, and if the file is unreadable or different afterwards (a drive unplugged, a share disconnected, a file replaced mid-run) the result is a `TOOL_FAILURE` instead of a report of read errors, and the file is examined again on the next run. A drive that is reconnected and returns the file at the same size before the examination ends cannot be told apart from a normal run; if a drive was disturbed during a run, check the file being examined at that moment.
 
 **CSV summary** — one row per file: `filename, mode, [profile,] origin, file_status,
 file_size_bytes, video_codec, width, height, fps_rational, audio_codec,

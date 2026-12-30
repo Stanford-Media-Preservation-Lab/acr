@@ -41,6 +41,14 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "FINAL_FRAME_STRETCH", "INFO", None,
+        "The last video frame lasts longer than the others (a single frame, up to 3x normal)",
+        "Most likely how the capture was stopped and the file finalized; the picture content is "
+        "unaffected and nothing is missing",
+        "No action required; noted so the report is complete",
+        mode_scope="both",
+    ),
+    Pattern(
         "VFR_TIMEBASE_ROUNDING", "WARN", None,
         "Alternating 1001/1002 tick pattern throughout, no large anomalies",
         "Benign QuickTime muxer artifact: video track timescale not a multiple "
@@ -100,6 +108,25 @@ PATTERN_REGISTRY: list[Pattern] = [
         "Audio and video stream durations differ beyond threshold",
         "Truncation, mux error, or capture issue",
         "Investigate; a small difference can be trimmed or padded, but a large one (more than 10% of the longer stream) means one stream is truncated or missing content, so check the source and re-deliver or re-capture if possible",
+        mode_scope="both",
+    ),
+    Pattern(
+        "CHECKSUM_MISMATCH", "FAIL", None,
+        "The file does not match the checksum in its sidecar",
+        "The file changed or was damaged after the checksum was made (transfer error, storage "
+        "fault, edit), or the sidecar belongs to a different file",
+        "Do not accession this copy as the delivered file: ask the sender for a fresh copy, or "
+        "re-transfer and verify again",
+        mode_scope="both",
+    ),
+    Pattern(
+        "CHECKSUM_SIDECAR_MISSING", "FAIL", None,
+        "No checksum sidecar was delivered with the file",
+        "A checksum sidecar was not generated or delivered before acr ran (the lab generates "
+        "sidecars for received collections before running acr; a vendor delivery is expected to "
+        "include them)",
+        "Generate the sidecar with checksum-tools (-a generate -e .md5) or get it from the "
+        "sender, then run acr again",
         mode_scope="both",
     ),
     Pattern(

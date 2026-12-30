@@ -26,5 +26,8 @@ version = { attr = "acr._version.__version__" }
 where = ["."]
 include = ["acr*"]
 
+[tool.setuptools.package-data]
+acr = ["data/profiles/*.toml", "data/MediaConch/*.xml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

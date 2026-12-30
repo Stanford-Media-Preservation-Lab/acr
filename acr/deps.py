@@ -22,12 +22,17 @@ TOOL_PACKAGES = {
     "exiftool": ("exiftool", "libimage-exiftool-perl"),
 }
 
+# Not in Homebrew or apt: the lab's own tool.
+CHECKSUM_TOOLS_HINT = ("install checksum-tools from "
+                       "https://github.com/Stanford-Media-Preservation-Lab/checksum-tools (see its INSTALL_MACOS.md)")
+
 # Which tools each analysis layer needs.
 LAYER_DEPENDENCIES = {
     "crosscheck": ["mediainfo", "ffprobe", "mediaconch", "exiftool"],
     "mediaconch_policy": ["mediaconch"],
     "ffmpeg_null": ["ffmpeg"],
     "frame_timing": ["ffprobe"],
+    "checksum_sidecars": ["checksum-tools"],
 }
 
 
@@ -39,6 +44,8 @@ def tools_needed_for_layers(layers: list[str]) -> set[str]:
 
 
 def _install_hint(tool: str) -> str:
+    if tool == "checksum-tools":
+        return CHECKSUM_TOOLS_HINT
     brew_pkg, apt_pkg = TOOL_PACKAGES.get(tool, (tool, tool))
     if sys.platform == "darwin":
         return f"brew install {brew_pkg}"

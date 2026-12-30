@@ -191,3 +191,21 @@ class TestGetPolicyFailures:
         assert len(failures) == 1
         assert failures[0]["name"] == "SeekHead is present?"
         assert failures[0]["actual"] == ""
+
+
+class TestVideoPacketTiming:
+    def _run(self, monkeypatch, packets):
+        import json
+        from types import SimpleNamespace
+        monkeypatch.setattr(ffprobe.subprocess, "run", lambda *a, **k: SimpleNamespace(
+            returncode=0, stdout=json.dumps({"packets": packets}), stderr=""))
+
+    def test_lists_stay_aligned_when_a_packet_lacks_a_duration(self, monkeypatch, tmp_path):
+        self._run(monkeypatch, [
+            {"pts_time": "0.000000", "duration_time": "0.033000"},
+            {"pts_time": "0.033367"},
+            {"pts_time": "0.066733", "duration_time": "N/A"},
+            {"pts_time": "0.100100", "duration_time": "0.033000"},
+        ])
+        pts, durations = ffprobe.get_video_packet_timing(tmp_path / "f.mkv")
+        assert pts == [0.0, 0.1001] and durations == [0.033, 0.033]

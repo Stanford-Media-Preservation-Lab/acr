@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from acr._version import __version__ as TOOL_VERSION
 
@@ -13,6 +13,25 @@ from acr._version import __version__ as TOOL_VERSION
 # the batch worker itself crashed (subprocess timeout, missing binary, unexpected
 # exception) rather than the file genuinely failing a check, so it must never be
 # treated as a completed/resumable result (see report/writer.py's resume check).
+# Called with the check's name each time a check is recorded; the batch runner uses it to show
+# which step a long-running file has reached. None when nobody is listening.
+progress_callback: Optional[Callable[[str], None]] = None
+
+def human_size(n: int) -> str:
+    """File size for people: decimal units (1 GB = 1,000,000,000 bytes), the way the macOS Finder
+    shows sizes, e.g. '12.34 GB'. The exact byte count is always kept alongside it."""
+    if n is None or n < 0:
+        return ""
+    if n < 1000:
+        return f"{n} bytes"
+    size = float(n)
+    for unit in ("KB", "MB", "GB", "TB"):
+        size /= 1000.0
+        if size < 1000 or unit == "TB":
+            return f"{size:.2f} {unit}"
+    return f"{n} bytes"  # unreachable
+
+
 STATUS_ORDER = {"TOOL_FAILURE": -1, "FAIL": 0, "WARN": 1, "PASS": 2, "SKIP": 3, "INFO": 4}
 
 
@@ -71,7 +90,7 @@ class FrameStats:
     min_duration: float
     max_duration: float
     duration_histogram: dict  # {duration_str: count}
-    classification: str  # NONE | SPIN_DOWN | DROPPED_FRAMES | TIMEBASE_ROUNDING
+    classification: str  # NONE | SPIN_DOWN | DROPPED_FRAMES | TIMEBASE_ROUNDING | FINAL_FRAME_STRETCH
     trim_duration_s: Optional[float] = None
 
 
@@ -114,6 +133,11 @@ class FileReport:
         return lines
 
     def add(self, result: CheckResult) -> None:
+        if progress_callback is not None:
+            try:
+                progress_callback(result.name)
+            except Exception:
+                pass  # progress display must never affect a result
         self.checks.append(result)
         self.overall_status = worst(self.overall_status, result.status)
         if result.pattern_id and result.pattern_id not in self.matched_patterns:
@@ -161,6 +185,7 @@ class FileReport:
             "timestamp": datetime.now().isoformat(),
             "file": str(self.path),
             "file_size": self.file_size,
+            "file_size_human": human_size(self.file_size),
             "origin": self.origin,
             "file_status": self.file_status,
             "worst_check_status": self.overall_status,

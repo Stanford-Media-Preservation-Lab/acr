@@ -48,9 +48,75 @@ Two prior threads fed into this tool's design:
 
 ## Current state
 
-At **v0.4.0**. Both modes are implemented end-to-end and verified against
+At **v0.5.0**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Inventory before examination (`md5-sidecars`, 2026-12-29).** Michael wants technicians with a large
+  mixed folder to see "what kinds of files do we have?" right after starting a run. `acr/inventory.py`
+  runs one ffprobe per file (headers only) after discovery and before any check, writes
+  `<report-dir>/inventory.csv` (size in bytes and human, container, duration, video/audio attributes,
+  unreadable files flagged with the ffprobe message on one line), prints a vdg-style FILES FOUND table
+  for up to 50 files (`INVENTORY_TABLE_MAX_FILES`, Michael's choice), and always prints KINDS OF FILES
+  (grouped by container, video, audio; biggest first; unreadable files named). `--no-inventory` skips
+  it. Scan threads: `--workers` if given, else capped at 32 (`INVENTORY_MAX_THREADS`) because each ffprobe
+  holds open pipes and macOS allows 256 open files by default; that is an OS safety limit, not a speed
+  setting, so it does not conflict with the no-hardcoded-parallelism rule. After the inventory acr asks `Examine these N file(s)? [y/n]` (Michael, 2026-12-29): no default,
+  blank asks again, `n`/Ctrl-C/EOF exit 0 with nothing examined; `-y/--yes` and a non-terminal stdin skip the
+  question so scheduled runs never hang (`cli.confirm_examination`). Each file is probed again
+  when examined; the scan time is printed after the summary so we can decide from real numbers whether to reuse the scan result (it would mean keeping ffprobe's stderr, passing the result to the workers, and re-probing unreadable files). Not yet run on a real collection.
+- **`--exclude` (`md5-sidecars`, 2026-12-29).** Michael: the drive was unplugged during the largest HD file (283.57 GB) of the BAVC run; the HDCAM files (four, found later: `dh267sp5486`, `dy586gq0449` (24000/1001 progressive), `zt667fm2020` and `ry178kd1604` (117 GiB, 47:32, 1920x1080 tff, BT.709, two stereo PCM tracks, timecode from Matroska tags, written by Lavf); not three as first thought) will BLOCK against `ffv1_mkv_ntsc` and need an HD profile, so he does not want to re-run them now. `--exclude NAME` (repeatable; name, relative path or wildcard) sets files aside, listed in `not_examined.csv` as `excluded by operator (--exclude)` (`intake.REASON_EXCLUDED`); a pattern matching nothing is a warning (`Discovery.unmatched_excludes`). 
+- **Drive pulled mid-file produced a false BLOCKING (`md5-sidecars`, 2026-12-29).** On the 40-file BAVC run the drive was unplugged while `ry178kd1604_pm.mkv` was being examined: its report held `ffprobe_probe FAIL ... No such file or directory`, status BLOCKING, and the resume run skipped it as complete (only the nine files after it became TOOL_FAILURE and were retried). Fix: `batch._run_worker_safe` records the file's size and mtime before the examination and, if the file is unreadable or differs afterwards, replaces the report with TOOL_FAILURE (`_changed_while_examined`), so resume redoes it. Limit: a drive that returns before the check ends with the same size leaves read errors in the checks; that case is not detected.
+- **Human-readable file size (`md5-sidecars`, 2026-12-29).** JSON gets `file_size_human` (e.g.
+  `"403.75 MB"`) beside the exact `file_size` in bytes; the CSV gets a `file_size_human` column beside
+  `file_size_bytes`. Decimal units (1 GB = 1,000,000,000 bytes, as the macOS Finder shows them), not
+  binary; bytes stay the value for machines. Old reports without the field still load.
+- **Startup banner (`md5-sidecars`, 2026-12-29).** Same form as vdg (read from its source):
+  `Stanford Media Preservation Lab` / `Accession Condition Report, v0.5.0, December 2026` / `----` /
+  `----`, colored only on a terminal. Printed at the start of every command (not for `-h` or
+  `--version`) and written at the top of each log file. `acr/banner.py`; the month and year are
+  `__release_date__` in `_version.py` and must be updated with each release.
+- **Progress bar shows the running file (`md5-sidecars`, 2026-12-28).** The tqdm bar only moved when
+  a whole file finished, so with `--workers 1` on 25-minute files it sat at 0% and looked frozen.
+  Workers now keep a small status file (file name, start time, last finished check) in a temp folder;
+  the main loop polls every second and shows e.g. `name_pm.mkv 12:34 (after mediaconch_policy)` on the
+  bar (`batch.read_running` / `format_running`; `schema.progress_callback` is the hook, called from
+  `FileReport.add`). It shows the last check finished, not the one running, and no percentage inside
+  a long check such as the strict decode. A failing display can never change a result.
+- **Single stretched last frame is INFO, not WARN (`md5-sidecars`, 2026-12-28).** A BAVC FFV1/MKV
+  file had one final frame of 0.067 s against 0.033 s and nothing else irregular. Michael suspects
+  how vrecord ends the file (he saw a recent vrecord issue; I could not read the comment, and the
+  issue I could read, #1026, is about 200-500 ms A/V length mismatches) and decided it should be
+  noted in the report but leave the file CLEAN unless a transcoding problem is found.
+  New classification `FINAL_FRAME_STRETCH` (one anomalous frame, the last, over 1.5x and up to 3x
+  normal), pattern `FINAL_FRAME_STRETCH` severity INFO, both modes. Anything else at the tail is
+  still `SPIN_DOWN` (WARN). To be checked against more of the 40 files: if many have it, that is
+  itself information.
+- **Wrong trim point on Matroska (fixed on `md5-sidecars`, 2026-12-28).** `trim_duration_s` was the
+  sum of per-frame durations before the first anomalous frame. Matroska stores durations rounded to
+  whole milliseconds (0.033 s for 0.033367 s), so over ~42,600 frames the sum fell ~16 s short:
+  a BAVC file reported 1406.658 s for a frame whose timestamp is 1422.314 s, and following that
+  trim point would have cut ~16 s of real video. It now uses the packet timestamp
+  (`get_video_packet_timing`, `classify_frame_timing(..., pts=)`), falling back to the sum only
+  without timestamps. QuickTime durations are exact, which is why the v210 work never showed it.
+  The VFR_TAIL_ARTIFACT WARN itself on that file is one final frame of 0.067 s against 0.033 s.
+- **Bundled profiles were not installed (fixed on `md5-sidecars`, 2026-12-28).** Defaults were
+  `./profiles` and `./MediaConch` relative to the current folder and not in the package, so
+  `acr vendor-qc --profile ffv1_mkv_ntsc` failed anywhere but the repo folder. Both folders moved to
+  `acr/data/` and are declared as package data; `DEFAULT_PROFILES_DIR`/`DEFAULT_MEDIACONCH_DIR`
+  in `config.py`. Found on the first real BAVC run; vendor-qc had never been run from outside the repo.
+- **Checksum sidecars / chain of custody (branch `md5-sidecars`, 2026-12-28).** Michael:
+  sidecars must be present and verified so the file acr examines is the file that is in SDR. The
+  BAVC delivery has `<name>_pm.mkv` + `<name>_pm.mkv.md5`, written by the vendor (not vrecord).
+  acr calls the lab's `checksum-tools` CLI (required tool, in pre-flight and `acr check-tools`;
+  installed with system pip on workstations, so not importable from acr's pipx venv) instead of
+  hashing itself. `checksum_sidecar` check in both modes: mismatch = FAIL; missing = FAIL in
+  both modes (Michael, 2026-12-28: collections received without sidecars always get them
+  generated before acr runs, so a missing one is a skipped step); unreadable sidecar = WARN. checksum-tools exits 0 when there is no sidecar, so the printed text
+  decides, and it is run with `-c /nonexistent` to ignore `~/.checksum-tools`. Files without
+  sidecars are listed up front (`missing_checksums.csv`); `--require-sidecars` exits 4;
+  `--no-checksum-check` and `--sidecar-extension` exist. `.md5` files next to their file are set
+  aside in `not_examined.csv` ("checksum sidecar for ..."), which settles part of the open
+  sidecar design question.
 - **Matroska stream durations (merged 2026-12-28).** ffprobe gives MKV
   streams no `duration`, only a `DURATION` text tag, so `av_duration_sync` and
   `frame_count_vs_duration` silently SKIPped on every MKV and R10 read CLEAN with its audio/video
@@ -73,6 +139,19 @@ real local files (see "Verification done so far" below).
   sound like an instruction to reject (he is the one who decides what is accessioned). Every
   FAILED/BLOCKING file carries a `remediation` list. A check that should have run but could not
   is a WARN, not a SKIP, so such a file cannot be CLEAN; SKIP means "does not apply".
+
+- **v0.5.0 (2026-12-29): everything built on `md5-sidecars`, merged to `main`.** Michael chose to bump
+  from 0.4.0 because reports stamped 0.4.0 had come from several different code states, and a report must
+  trace to the exact tool that made it. New since 0.4.0: checksum sidecar verification via checksum-tools
+  (`--no-checksum-check`, `--require-sidecars`, `--sidecar-extension`, `missing_checksums.csv`), bundled
+  profiles and MediaConch policies installed with the package, Matroska stream durations and trim point from
+  packet timestamps, `FINAL_FRAME_STRETCH` as INFO, running-file progress bar, startup banner, human-readable
+  file size, inventory with `inventory.csv` and the `[y/n]` question (`-y/--yes`, `--no-inventory`),
+  `--exclude`, TOOL_FAILURE when a file vanishes or changes during its examination, and a summary line
+  that separates files FAILED/BLOCKING only for a missing sidecar (`cli.only_missing_sidecar`).
+  Test media check (`acr_test_media`, 2026-12-29): 16 of 25 rows of `expected_results.tsv` match; 4 differ
+  because later decisions superseded the file (05, 07, 08, 17); 5 need checks not built yet (13, 20, 21, 23,
+  24 — see "Planned future work").
 
 - **v0.4.0: rename sqc → acr (no feature changes).**
   - Package, console script, `bin/` wrapper, default report folder
@@ -230,6 +309,13 @@ the FAIL paths):
 
 ## Key design decisions
 
+- **Thoroughness over speed (Michael, 2026-12-29).** Run time is not a priority: the cleaner technical
+  metadata that reaches the repository is worth whatever a full `--full` run costs. Do not trade a check's
+  completeness or independence for speed (for example, reusing the inventory's ffprobe result in the
+  examination would save seconds per file at the price of staleness and coupling, so it stays unbuilt unless
+  the printed scan time shows a real problem). Reliability problems caused by speed, such as the
+  contention timeouts with many workers, are fixed by running less in parallel, not by weakening checks.
+
 - **One place for the version: `acr/_version.py`.** It has no imports so
   setuptools can read it statically; everything else imports from it. This
   matters because each report is stamped with the tool version, and a report
@@ -368,6 +454,36 @@ free. Worth revisiting whether `vendor-qc` should default this on too, or
 whether MediaConch + the crosscheck layer are judged sufficient there and
 the full decode stays accessioned-doc's job. Not changed yet — flag to Michael
 next time this comes up.
+
+### Michael's longer-term wishes (2026-12-29)
+
+- A **graphical progress and status display**, not a GUI: acr stays a terminal command, and a
+  display shows files identified, what is happening during processing, job status, a summary at the
+  end, and collected notes about the WARN and FAILED files. Michael (2026-12-29): a full GUI "might be
+  overkill". Motivation: hourly staff may join this year and may not be comfortable in a terminal.
+  After Jan 28. Options not yet chosen: (a) a text-mode display in the terminal (a dependency such as
+  Rich); (b) a self-contained HTML status page written into the report folder, refreshed during the
+  run and final at the end, which would also serve as the readable summary for the repository
+  managers. Not started; avoid over-investing in the current terminal output.
+- Progress inside a long check (for example a percentage during the strict decode, from ffmpeg's
+  own progress output). The bar currently shows the file, its clock and the last finished check.
+
+### Checks the test media expects that are not built (2026-12-29)
+
+`acr_test_media/expected_results.tsv` (Michael's test folder, not in the repo) expects these, and acr reports
+each file CLEAN today. Priority not yet chosen; feature freeze is Jan 22.
+- `21_odd_display_aspect.mp4`: DAR/SAR/coded-size conflict (a quick win, data already probed).
+- `13_silent_default_audio_track.mp4`: a silent audio track is the default while another has the program.
+- `20_mkv_no_cues.mkv`: decodes sequentially but seeking is poor (needs a seek probe).
+- `23_audio_all_silent.mp4`, `24_video_all_black.mp4`, `25_black_silent_leader_then_program.mp4`: content
+  checks (peak below a floor for the whole duration; all sampled frames black) that must report a black or
+  silent leader as intervals without calling the file muted or black. ffmpeg `silencedetect`/`blackdetect`
+  are candidates. The expected file says vendor-qc should WARN, accessioned-doc DOCUMENTED.
+- `03_truncated_no_moov.mp4` is FAILED through the generic `ffprobe_probe` failure; the expected pattern name
+  `MISSING_MOOV_ATOM` is not attached because ffprobe fails before the MediaTrace moov check runs.
+- Rows 05, 07, 08 and 17 of that file predate later decisions (strict decode error and checksum mismatch are
+  FAIL, a missing sidecar is FAIL, an unreadable sidecar is WARN, an A/V mismatch over 10% is FAIL) and should
+  be updated to the current rules.
 
 ### Everything else
 

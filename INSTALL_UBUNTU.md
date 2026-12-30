@@ -28,6 +28,11 @@ sudo apt install -y ffmpeg mediaconch mediainfo libimage-exiftool-perl
 
 MediaTrace has no standalone binary — it's provided by `mediaconch --Mediatrace`.
 
+Also install the lab's **checksum-tools**
+(<https://github.com/Stanford-Media-Preservation-Lab/checksum-tools>): acr uses it to verify each file
+against its checksum sidecar, and stops with a clear message if it is missing. Check with
+`checksum-tools --version` and `acr check-tools`.
+
 Verify:
 
 ```bash
@@ -99,10 +104,9 @@ acr --version
 
 ## 7. Set up policy profiles (vendor-qc only)
 
-`acr vendor-qc` looks for profiles in `--profiles-dir` (default `./profiles`)
-and their referenced MediaConch policy XML in `--mediaconch-dir` (default
-`./MediaConch`). The bundled `profiles/v210_quad_ntsc.toml` and
-`MediaConch/v210_quad_ntsc.xml` ship with the repo; add new profiles for
+`acr vendor-qc` finds its bundled profiles (`v210_quad_ntsc`, `ffv1_mkv_ntsc`,
+`ffv1_mkv_pal`) and their MediaConch policy XML inside the installed package, so it works from any
+folder. `--profiles-dir` and `--mediaconch-dir` point it at your own folders instead; add new profiles for
 other vendor formats (1" Type C, outsourced 1/2" EIAJ) as `.toml`/`.xml`
 pairs — see [MANUAL.md](MANUAL.md#policy-profile-format).
 

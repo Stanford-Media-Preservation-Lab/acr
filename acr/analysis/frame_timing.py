@@ -34,6 +34,9 @@ DEFAULT_THRESHOLDS = {
     "spin_down_zone": 0.97,
     "frame_anomaly_low_ratio": 0.5,
     "frame_anomaly_high_ratio": 1.5,
+    # A single longer last frame up to this many times the normal duration is noted,
+    # not treated as a fault (it is what a capture that was stopped and finalized leaves)
+    "final_frame_max_ratio": 3.0,
 }
 
 
@@ -50,8 +53,14 @@ def _detect_timebase_rounding(rounded: list[float], anomalous_count: int) -> boo
     return diff < 0.001
 
 
-def classify_frame_timing(durations: list[float], thresholds: Optional[dict] = None) -> Optional[FrameStats]:
+def classify_frame_timing(durations: list[float], thresholds: Optional[dict] = None,
+                          pts: Optional[list[float]] = None) -> Optional[FrameStats]:
     """Classify a list of per-frame packet durations (seconds) into the VFR taxonomy.
+
+    pts, when given, is each packet's timestamp (same length and order as durations). It
+    is used to place the trim point; without it the point is the sum of the durations, which
+    is only exact when durations are exact (QuickTime), not when they are rounded to whole
+    milliseconds (Matroska).
 
     Returns None if durations is empty (caller should treat that as its own
     SKIP/WARN condition — e.g. "no video packet durations returned").
@@ -63,6 +72,7 @@ def classify_frame_timing(durations: list[float], thresholds: Optional[dict] = N
     spin_zone = thresholds["spin_down_zone"]
     low_ratio = thresholds["frame_anomaly_low_ratio"]
     high_ratio = thresholds["frame_anomaly_high_ratio"]
+    final_max_ratio = thresholds["final_frame_max_ratio"]
 
     total = len(durations)
     rounded = [round(d, 6) for d in durations]
@@ -80,14 +90,20 @@ def classify_frame_timing(durations: list[float], thresholds: Optional[dict] = N
 
     if anomalous_count == 0:
         classification = "TIMEBASE_ROUNDING" if _detect_timebase_rounding(rounded, anomalous_count) else "NONE"
+    elif (anomalous_count == 1 and anomalous_positions[0][0] == total - 1
+          and modal_dur * high_ratio < anomalous_positions[0][1] <= modal_dur * final_max_ratio):
+        classification = "FINAL_FRAME_STRETCH"
     else:
         in_spin_zone = sum(1 for idx, _ in anomalous_positions if idx / total >= spin_zone)
         classification = "SPIN_DOWN" if in_spin_zone == anomalous_count else "DROPPED_FRAMES"
 
     trim_duration_s: Optional[float] = None
-    if classification == "SPIN_DOWN" and anomalous_positions:
+    if classification in ("SPIN_DOWN", "FINAL_FRAME_STRETCH") and anomalous_positions:
         first_bad_idx = anomalous_positions[0][0]
-        trim_duration_s = sum(durations[:first_bad_idx])
+        if pts is not None and len(pts) == len(durations):
+            trim_duration_s = pts[first_bad_idx] - pts[0]
+        else:
+            trim_duration_s = sum(durations[:first_bad_idx])
 
     return FrameStats(
         total_frames=total,

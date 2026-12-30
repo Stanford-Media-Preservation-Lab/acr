@@ -35,6 +35,7 @@ VERSION_COMMANDS = {
     "mediainfo": ["mediainfo", "--Version"],
     "mediaconch": ["mediaconch", "--Version"],
     "exiftool": ["exiftool", "-ver"],
+    "checksum-tools": ["checksum-tools", "--version"],
 }
 
 _TIMEOUT = 30

@@ -352,7 +352,7 @@ def check_frame_count_vs_duration(probe: dict) -> list[CheckResult]:
             f"expected={v_expected} — normal rounding at the end of the file",
         )]
     note = "small tail artifact is possible" if abs(delta) <= 5 else (
-        "large delta — see frame_timing classification for determination"
+        "large delta — the frame_timing check (run with --full) classifies the cause"
     )
     return [CheckResult(
         "frame_count_vs_duration", "WARN",
