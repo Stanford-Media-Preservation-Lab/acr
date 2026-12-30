@@ -138,6 +138,41 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "ASPECT_RATIO_CONFLICT", "WARN", None,
+        "The declared display aspect ratio disagrees with the coded size times the sample aspect ratio",
+        "Two statements of the picture shape in the same file that cannot both be true, usually from "
+        "an editor or transcoder that changed one and not the other",
+        "Find out the intended shape from the source or the content, then remux with the right "
+        "sample aspect ratio; do not rescale the picture without confirming",
+        mode_scope="both",
+    ),
+    Pattern(
+        "IMPLAUSIBLE_ASPECT_RATIO", "WARN", None,
+        "The sample aspect ratio or the resulting picture shape is not one anyone intends",
+        "Wrong aspect metadata written by a muxer or editing tool; players will stretch or squeeze the picture",
+        "Check how the picture looks in a player and what the source was; a remux with the correct "
+        "sample aspect ratio fixes the metadata without touching the video",
+        mode_scope="both",
+    ),
+    Pattern(
+        "NONSTANDARD_PIXEL_ASPECT", "WARN", None,
+        "The sample aspect ratio is not one used by standard video formats",
+        "Usually a muxer or editing tool that wrote a wrong or leftover pixel aspect ratio, so the "
+        "picture is shown stretched (test file: 320x240 flagged 7:4, shown as 21:9); occasionally intentional",
+        "Check how the picture plays and what shape the source had; if the source was square-pixel, a "
+        "remux with a sample aspect ratio of 1:1 fixes the metadata without touching the video",
+        mode_scope="both",
+    ),
+    Pattern(
+        "NONSTANDARD_DISPLAY_ASPECT", "WARN", None,
+        "The picture is shown at a shape that is not a common video or screen aspect ratio",
+        "Typically a screen recording of a window or region, or a hand-cropped export; sometimes a "
+        "frame size changed by an editor without regard to the original shape",
+        "No repair needed if the shape is the real shape of the recording; check against what is known "
+        "about how the file was made, and note it so the frame size is not mistaken for an error later",
+        mode_scope="both",
+    ),
+    Pattern(
         "MULTI_VIDEO_STREAM", "WARN", None,
         "Multiple video streams present; one or more may be empty",
         "Consumer tool artifact, or an accidental duplicate stream",

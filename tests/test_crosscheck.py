@@ -380,3 +380,83 @@ class TestDeclaredFrameRate:
         from acr.analysis.crosscheck import check_declared_frame_rate
         assert check_declared_frame_rate(self._probe("0/0"))[0].status == "SKIP"
         assert check_declared_frame_rate({"streams": [{"codec_type": "audio"}]})[0].status == "SKIP"
+
+
+class TestAspectRatio:
+    def _probe(self, w, h, sar=None, dar=None):
+        v = {"codec_type": "video", "width": w, "height": h}
+        if sar is not None:
+            v["sample_aspect_ratio"] = sar
+        if dar is not None:
+            v["display_aspect_ratio"] = dar
+        return {"streams": [v]}
+
+    def test_square_pixels_pass(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        (r,) = check_aspect_ratio(self._probe(1920, 1080, "1:1", "16:9"))
+        assert r.status == "PASS"
+
+    def test_unspecified_values_pass(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        assert check_aspect_ratio(self._probe(720, 486))[0].status == "PASS"
+        assert check_aspect_ratio(self._probe(720, 486, "0:1", "0:1"))[0].status == "PASS"
+
+    def test_ntsc_anamorphic_variants_pass(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        for sar, dar in (("10:11", "4:3"), ("8:9", "4:3"), ("40:33", "16:9"), ("32:27", "16:9")):
+            h = 486 if sar in ("10:11", "40:33") else 480
+            assert check_aspect_ratio(self._probe(720, h, sar, dar))[0].status == "PASS", (sar, dar)
+
+    def test_dar_that_disagrees_with_sar_is_a_conflict(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        (r,) = check_aspect_ratio(self._probe(720, 480, "1:1", "16:9"))
+        assert r.status == "WARN" and r.pattern_id == "ASPECT_RATIO_CONFLICT"
+        assert "16:9" in r.detail
+
+    def test_extreme_sar_is_implausible(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        rs = check_aspect_ratio(self._probe(640, 360, "8:1", "16:9"))
+        assert any(r.pattern_id == "IMPLAUSIBLE_ASPECT_RATIO" for r in rs)
+
+    def test_extreme_coded_shape_is_implausible(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        (r,) = check_aspect_ratio(self._probe(4000, 500))
+        assert r.pattern_id == "IMPLAUSIBLE_ASPECT_RATIO"
+
+    def test_portrait_video_passes(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        assert check_aspect_ratio(self._probe(1080, 1920, "1:1", "9:16"))[0].status == "PASS"
+
+    def test_no_video_or_no_size_skips(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        assert check_aspect_ratio({"streams": [{"codec_type": "audio"}]})[0].status == "SKIP"
+        assert check_aspect_ratio({"streams": [{"codec_type": "video"}]})[0].status == "SKIP"
+
+    def test_nonstandard_pixel_aspect_is_flagged(self):
+        """Test file 21: 320x240 with SAR 7:4 and a consistent DAR of 7:3."""
+        from acr.analysis.crosscheck import check_aspect_ratio
+        (r,) = check_aspect_ratio(self._probe(320, 240, "7:4", "7:3"))
+        assert r.status == "WARN" and r.pattern_id == "NONSTANDARD_PIXEL_ASPECT"
+        assert "7:4" in r.detail
+
+    def test_standard_pixel_aspects_are_not_flagged(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        for sar in ("1:1", "10:11", "12:11", "16:15", "16:11", "40:33", "64:45", "59:54", "118:81", "4:3", "3:2"):
+            rs = check_aspect_ratio(self._probe(720, 480, sar))
+            assert all(r.pattern_id != "NONSTANDARD_PIXEL_ASPECT" for r in rs), sar
+
+    def test_screen_recording_shape_is_flagged(self):
+        """A lassoed window: square pixels, a frame shape nobody standardized."""
+        from acr.analysis.crosscheck import check_aspect_ratio
+        (r,) = check_aspect_ratio(self._probe(1137, 840, "1:1", "379:280"))
+        assert r.status == "WARN" and r.pattern_id == "NONSTANDARD_DISPLAY_ASPECT"
+
+    def test_common_shapes_pass(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        for w, h in ((1920, 1080), (1280, 720), (640, 480), (720, 486), (720, 576), (1280, 1024),
+                     (1920, 800), (2560, 1600), (1080, 1920), (352, 288), (4096, 2160), (720, 480)):
+            assert check_aspect_ratio(self._probe(w, h))[0].status == "PASS", (w, h)
+
+    def test_declared_dar_decides_the_shown_shape(self):
+        from acr.analysis.crosscheck import check_aspect_ratio
+        assert check_aspect_ratio(self._probe(720, 480, "8:9", "4:3"))[0].status == "PASS"

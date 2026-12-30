@@ -161,11 +161,14 @@ class TestSidecarFilesAreCompanions:
         assert [p.name for p in d.files] == ["a.mkv"]
         assert d.not_examined == [(tmp_path / "a.mkv.md5", REASON_SIDECAR + "a.mkv")]
 
-    def test_a_manifest_with_no_matching_file_is_still_examined(self, tmp_path):
-        from acr.intake import discover
+    def test_a_manifest_with_no_matching_file_is_not_a_sidecar_but_is_still_listed(self, tmp_path):
+        """A manifest is not `x.mkv.md5`; it is set aside as text, with the reason, not hidden."""
+        from acr.intake import discover, REASON_TEXT
         (tmp_path / "a.mkv").write_bytes(b"x")
         (tmp_path / "checksums.md5").write_text("abc  a.mkv\n")
-        assert "checksums.md5" in [p.name for p in discover(tmp_path, None).files]
+        d = discover(tmp_path, None)
+        assert [p.name for p in d.files] == ["a.mkv"]
+        assert (tmp_path / "checksums.md5", REASON_TEXT) in d.not_examined
 
     def test_other_sidecar_extension(self, tmp_path):
         from acr.intake import discover
