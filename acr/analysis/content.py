@@ -37,7 +37,7 @@ EDGE_TOLERANCE_S = 0.5
 
 _SILENCE_START = re.compile(r"silence_start:\s*(-?[0-9.]+)")
 _SILENCE_END = re.compile(r"silence_end:\s*(-?[0-9.]+)")
-_BLACK = re.compile(r"black_start:\s*([0-9.]+)\s+black_end:\s*([0-9.]+)")
+_BLACK = re.compile(r"black_start:\s*(-?[0-9.]+)\s+black_end:\s*(-?[0-9.]+)")
 
 _TIME = re.compile(r"time=(\d+):(\d{2}):(\d{2}(?:\.\d+)?)")
 
@@ -130,7 +130,8 @@ def _level_text(levels: dict) -> str:
 
 def parse_black(stderr: str) -> list[Interval]:
     """Black intervals from blackdetect log lines."""
-    return [(float(a), float(b)) for a, b in _BLACK.findall(stderr) if float(b) > float(a)]
+    # A start just below zero is normal (MPEG and others begin a little before 0): clamp it
+    return [(max(0.0, float(a)), float(b)) for a, b in _BLACK.findall(stderr) if float(b) > float(a)]
 
 
 def coverage(intervals: list[Interval], total: float) -> float:

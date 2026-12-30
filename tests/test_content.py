@@ -29,6 +29,11 @@ class TestParsing:
     def test_black_intervals(self):
         assert content.parse_black(BLACK_LOG) == [(0.0, 3.0), (57.2, 60.0)]
 
+    def test_negative_black_start_is_kept_and_clamped(self):
+        # Real log from an MPEG-2 file: black from just before 0 to the end
+        log = "[blackdetect @ 0x7afb04fdb0] black_start:-0.0667333 black_end:351.718033 black_duration:351.784767"
+        assert content.parse_black(log) == [(0.0, 351.718033)]
+
     def test_other_log_lines_are_ignored(self):
         assert content.parse_black("Stream #0:0: Video: h264\nframe= 1") == []
         assert content.parse_silence("Stream #0:1: Audio: aac", 10) == []
