@@ -29,6 +29,7 @@ from acr.config import (
     VendorQCConfig,
 )
 from acr._version import __version__
+from acr.commit import acr_commit, short_commit
 from acr.intake import REASON_EXCLUDED, REASON_SIDECAR, discover, write_not_examined
 from acr.tools import checksums
 from acr.logs import setup_logging
@@ -409,7 +410,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=TOP_LEVEL_EPILOG,
     )
-    parser.add_argument("--version", action="version", version=f"acr {__version__}")
+    parser.add_argument("--version", action="version", 
+                        version=f"acr {__version__} (commit {short_commit(acr_commit())})")
     subparsers = parser.add_subparsers(dest="command", required=True, metavar="<mode>")
 
     vendor_qc_parser = subparsers.add_parser(
@@ -451,6 +453,7 @@ def main() -> None:
               "running accessioned-doc.", file=sys.stderr)
         args.command = "accessioned-doc"
     print_banner()
+    acr_commit()  # look it up now, before a long run, so every report carries the code that started it
     sys.exit(args.func(args))
 
 

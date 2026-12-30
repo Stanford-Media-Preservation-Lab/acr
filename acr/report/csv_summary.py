@@ -17,7 +17,7 @@ BASE_CSV_COLUMNS = [
     "video_codec", "width", "height", "fps_rational",
     "audio_codec", "audio_sample_rate",
     "frame_analysis_done", "anomalous_frame_count", "anomalous_frame_type",
-    "trim_duration_s", "matched_patterns", "error",
+    "trim_duration_s", "matched_patterns", "error", "acr_commit",
 ]
 
 VENDOR_QC_CSV_COLUMNS = BASE_CSV_COLUMNS[:2] + ["profile"] + BASE_CSV_COLUMNS[2:]
@@ -62,6 +62,7 @@ def to_csv_row(report: FileReport) -> dict:
         "trim_duration_s": f"{fs.trim_duration_s:.6f}" if (fs and fs.trim_duration_s is not None) else "",
         "matched_patterns": ";".join(report.matched_patterns),
         "error": report.error or "",
+        "acr_commit": report.acr_commit or "",
     }
     if report.mode == "vendor_qc":
         row["profile"] = report.profile_name or ""

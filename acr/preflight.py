@@ -25,6 +25,7 @@ from typing import Optional
 
 from acr import deps
 from acr._version import __version__
+from acr.commit import acr_commit, short_commit
 from acr.tools.errors import tool_failure_reason
 
 EXIT_TOOL_PROBLEM = 3  # distinct from 1 (file failures) and 2 (usage error)
@@ -130,7 +131,7 @@ def run_preflight(tools: set[str]) -> tuple[list[ToolStatus], Optional[tuple[boo
 
 
 def format_report(statuses: list[ToolStatus], functional: Optional[tuple[bool, str]]) -> str:
-    lines = [f"acr {__version__}   Python {platform.python_version()}   {platform.system()} {platform.machine()}"]
+    lines = [f"acr {__version__} (commit {short_commit(acr_commit())})   Python {platform.python_version()}   {platform.system()} {platform.machine()}"]
     for s in statuses:
         detail = s.version if s.ok else s.detail
         lines.append(f"  {s.name:<11} {s.state:<8} {detail}")

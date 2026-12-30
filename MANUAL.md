@@ -256,6 +256,7 @@ match one of these; severity is resolved per-mode at report-assembly time.
 ```json
 {
   "tool": "acr v0.1.0",
+  "acr_commit": "e468678...",
   "mode": "vendor_qc",
   "profile": "v210_quad_ntsc",
   "timestamp": "...",
@@ -278,6 +279,13 @@ Note: raw MediaInfo/ffprobe/MediaTrace/ExifTool dumps are **not** persisted
 to the JSON report (kept in memory for the run that produced them only) —
 this keeps report files small across a large batch; `checks` + `frame_stats`
 capture what's needed for review.
+
+**Commit.** `acr_commit` is the exact git commit of the acr code that made the report, in every
+JSON report and CSV row. The version number alone is not enough: a branch build and a release can
+share one. It ends in `-dirty` when acr ran from a source checkout whose `acr/` folder had uncommitted
+changes, and is `null` when it could not be determined (or the report predates this field). A report
+reused by resume keeps the commit of the run that made it, so a `summary.csv` can show more than one.
+`acr --version` and `acr check-tools` print the short form.
 
 **Origin.** `--origin vendor|donor|project-partner|educational-distributor|other`
 records where a batch came from, in every JSON report and CSV row, so reports can be
@@ -328,7 +336,7 @@ The same applies when the file itself goes away: acr notes the file's size and m
 **CSV summary** — one row per file: `filename, mode, [profile,] origin, file_status,
 file_size_bytes, video_codec, width, height, fps_rational, audio_codec,
 audio_sample_rate, frame_analysis_done, anomalous_frame_count,
-anomalous_frame_type, trim_duration_s, matched_patterns, error`.
+anomalous_frame_type, trim_duration_s, matched_patterns, error, acr_commit`.
 
 ## Key design decisions
 

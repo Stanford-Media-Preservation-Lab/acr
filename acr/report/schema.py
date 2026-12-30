@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from acr._version import __version__ as TOOL_VERSION
+from acr.commit import acr_commit
 
 # Status ranking — lower index = worse. TOOL_FAILURE is worse than FAIL: it means
 # the batch worker itself crashed (subprocess timeout, missing binary, unexpected
@@ -112,6 +113,7 @@ class FileReport:
     matched_patterns: list = field(default_factory=list)
     error: Optional[str] = None
     tool_versions: dict = field(default_factory=dict)  # which tool versions produced this report
+    acr_commit: Optional[str] = field(default_factory=acr_commit)  # the code that made this report
     origin: Optional[str] = None  # vendor | donor | project-partner | ... (see config.ORIGIN_CHOICES)
 
     @property
@@ -171,6 +173,7 @@ class FileReport:
             error=data.get("error"),
             tool_versions=data.get("tool_versions", {}),
             origin=data.get("origin"),
+            acr_commit=data.get("acr_commit"),  # the run that made the report, not this one
         )
         for c in data.get("checks", []):
             report.checks.append(CheckResult(
@@ -182,6 +185,7 @@ class FileReport:
     def to_json_dict(self) -> dict:
         return {
             "tool": f"acr v{TOOL_VERSION}",
+            "acr_commit": self.acr_commit,
             "mode": self.mode,
             "profile": self.profile_name,
             "timestamp": datetime.now().isoformat(),
