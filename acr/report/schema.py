@@ -76,7 +76,9 @@ class CheckResult:
     pattern_id: Optional[str] = None  # set when this result matches a known pattern
 
     def __str__(self) -> str:
-        v = f" [{self.value}]" if self.value is not None else ""
+        # lists and dicts (e.g. the interval lists of the content checks) belong in the JSON, not the log line
+        scalar = isinstance(self.value, (str, int, float))
+        v = f" [{self.value}]" if self.value is not None and scalar else ""
         p = f" ({self.pattern_id})" if self.pattern_id else ""
         return f"  {self.status:<4}  {self.name}{v}{p}: {self.detail}"
 

@@ -39,7 +39,21 @@ _SILENCE_START = re.compile(r"silence_start:\s*(-?[0-9.]+)")
 _SILENCE_END = re.compile(r"silence_end:\s*(-?[0-9.]+)")
 _BLACK = re.compile(r"black_start:\s*([0-9.]+)\s+black_end:\s*([0-9.]+)")
 
+_TIME = re.compile(r"time=(\d+):(\d{2}):(\d{2}(?:\.\d+)?)")
+
 Interval = tuple[float, float]
+
+
+def parse_decoded_duration(stderr: str) -> Optional[float]:
+    """Seconds of media ffmpeg decoded, from the last `time=` of its progress line.
+
+    Used only when the container declares no duration (an MKV written without its
+    duration element), so black/silence coverage still has a length to measure against.
+    """
+    last = None
+    for h, m, sec in _TIME.findall(stderr):
+        last = int(h) * 3600 + int(m) * 60 + float(sec)
+    return last if last and last > 0 else None
 
 
 def parse_silence(stderr: str, total: Optional[float] = None) -> list[Interval]:

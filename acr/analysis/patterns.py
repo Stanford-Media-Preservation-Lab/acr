@@ -173,6 +173,15 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "DURATION_NOT_DECLARED", "WARN", None,
+        "The container and its streams declare no duration",
+        "A Matroska file written without its Duration and Cues elements (for example streamed to a pipe or "
+        "cut short before the file was finalized); the picture and sound are usually all there",
+        "Remux (stream copy) to write the duration and an index; if the file was cut short, compare its "
+        "measured length with what is expected",
+        mode_scope="both",
+    ),
+    Pattern(
         "VIDEO_ALL_BLACK", "WARN", None,
         "The picture is black for the whole duration",
         "A capture made with no video signal, a wrong input, or an export that lost the picture",

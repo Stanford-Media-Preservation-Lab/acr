@@ -36,7 +36,7 @@ def _total(stream: dict, probe: dict) -> float:
 
 def scan_video(path: Path, video_index: int) -> tuple[int, str]:
     return _run([
-        "ffmpeg", "-nostdin", "-nostats", "-v", "info", "-i", str(path), "-map", f"0:v:{video_index}",
+        "ffmpeg", "-nostdin", "-stats_period", "30", "-v", "info", "-i", str(path), "-map", f"0:v:{video_index}",
         "-an", "-sn", "-dn",
         "-vf", f"blackdetect=d={content.BLACK_MIN_S}:pic_th={content.BLACK_PIC_TH}:pix_th={content.BLACK_PIX_TH}",
         "-f", "null", "-",
@@ -45,7 +45,7 @@ def scan_video(path: Path, video_index: int) -> tuple[int, str]:
 
 def scan_audio(path: Path, audio_index: int) -> tuple[int, str]:
     return _run([
-        "ffmpeg", "-nostdin", "-nostats", "-v", "info", "-i", str(path), "-map", f"0:a:{audio_index}",
+        "ffmpeg", "-nostdin", "-stats_period", "30", "-v", "info", "-i", str(path), "-map", f"0:a:{audio_index}",
         "-vn", "-sn", "-dn",
         "-af", f"silencedetect=n={content.SILENCE_NOISE_DB}dB:d={content.SILENCE_MIN_S}",
         "-f", "null", "-",
@@ -62,6 +62,7 @@ def check_content(path: Path, probe: dict, mode: str) -> list[CheckResult]:
     if video:
         total = _total(video[0], probe)
         rc, err = scan_video(path, 0)
+        total = total or content.parse_decoded_duration(err) or 0.0
         if rc != 0 and not content.parse_black(err):
             results.append(CheckResult("video_content", "WARN",
                                        "black detection did not complete (ffmpeg could not decode the video) "
@@ -74,6 +75,7 @@ def check_content(path: Path, probe: dict, mode: str) -> list[CheckResult]:
     for n, s in enumerate(audio):
         total = _total(s, probe)
         rc, err = scan_audio(path, n)
+        total = total or content.parse_decoded_duration(err) or 0.0
         label = f"audio stream {n} ({s.get('codec_name', '?')}, {s.get('channels', '?')} ch)"
         if rc != 0 and "silence_" not in err:
             results.append(CheckResult("audio_content", "WARN",

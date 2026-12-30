@@ -460,3 +460,25 @@ class TestAspectRatio:
     def test_declared_dar_decides_the_shown_shape(self):
         from acr.analysis.crosscheck import check_aspect_ratio
         assert check_aspect_ratio(self._probe(720, 480, "8:9", "4:3"))[0].status == "PASS"
+
+
+class TestDurationDeclared:
+    def test_container_duration_passes(self):
+        from acr.analysis.crosscheck import check_duration_declared
+        probe = {"format": {"duration": "10.0"}, "streams": [{"codec_type": "video"}]}
+        assert check_duration_declared(probe)[0].status == "PASS"
+
+    def test_matroska_tag_duration_passes(self):
+        from acr.analysis.crosscheck import check_duration_declared
+        probe = {"format": {}, "streams": [{"codec_type": "video", "tags": {"DURATION": "00:00:10.0"}}]}
+        assert check_duration_declared(probe)[0].status == "PASS"
+
+    def test_no_duration_anywhere_is_a_warn(self):
+        from acr.analysis.crosscheck import check_duration_declared
+        probe = {"format": {}, "streams": [{"codec_type": "video"}, {"codec_type": "audio"}]}
+        (r,) = check_duration_declared(probe)
+        assert r.status == "WARN" and r.pattern_id == "DURATION_NOT_DECLARED"
+
+    def test_no_streams_skips(self):
+        from acr.analysis.crosscheck import check_duration_declared
+        assert check_duration_declared({"format": {}, "streams": []})[0].status == "SKIP"

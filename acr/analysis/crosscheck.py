@@ -321,6 +321,32 @@ def check_av_duration_sync(probe: dict, threshold_s: float = 1.0) -> list[CheckR
     )]
 
 
+def check_duration_declared(probe: dict) -> list[CheckResult]:
+    """Does the container say how long the file is?
+
+    A file whose container and streams declare no duration at all (typically a Matroska
+    file written without its Duration and Cues elements, e.g. streamed to a pipe) plays
+    from the start but players cannot show its length or seek reliably. ffprobe and acr
+    can still measure it by reading the whole file, so this is a documentation finding,
+    not a failure.
+    """
+    streams = probe.get("streams", [])
+    if not any(s.get("codec_type") in ("video", "audio") for s in streams):
+        return [CheckResult("duration_declared", "SKIP", "No audio or video stream")]
+    fmt_duration = to_float((probe.get("format") or {}).get("duration"))
+    if fmt_duration and fmt_duration > 0:
+        return [CheckResult("duration_declared", "PASS", f"Container declares a duration ({fmt_duration:.3f} s)")]
+    if any((stream_duration(s) or 0) > 0 for s in streams):
+        return [CheckResult("duration_declared", "PASS", "Stream duration declared (no container duration)")]
+    pattern = get_pattern("DURATION_NOT_DECLARED")
+    return [CheckResult(
+        "duration_declared", pattern.default_severity,
+        "Neither the container nor any stream declares a duration; players cannot show the length "
+        "and may not seek reliably",
+        pattern_id=pattern.pattern_id,
+    )]
+
+
 def check_declared_frame_rate(probe: dict) -> list[CheckResult]:
     """Flag a video stream whose average frame rate is not a possible frame rate.
 
@@ -525,6 +551,7 @@ def run_crosscheck(
     results += check_stream_inventory(probe)
     results += check_av_duration_sync(probe, av_duration_threshold_s)
     results += check_frame_count_vs_duration(probe)
+    results += check_duration_declared(probe)
     results += check_declared_frame_rate(probe)
     results += check_aspect_ratio(probe)
     results += check_moov_atom(mediatrace_data, format_name)

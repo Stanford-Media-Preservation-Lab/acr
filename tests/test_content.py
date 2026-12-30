@@ -110,3 +110,14 @@ class TestAudioContent:
     def test_unknown_duration_is_a_warn(self):
         rs = content.check_audio_content([_s("a0", [], True, duration=0)], "accessioned_doc")
         assert rs[0].status == "WARN"
+
+
+class TestDecodedDuration:
+    def test_last_progress_time_wins(self):
+        log = "frame=  100 fps=0.0 time=00:00:03.33 bitrate=N/A\rframe=  300 time=00:00:10.00 speed=30x\n"
+        assert content.parse_decoded_duration(log) == 10.0
+
+    def test_hours_and_none(self):
+        assert content.parse_decoded_duration("time=01:02:03.50") == 3723.5
+        assert content.parse_decoded_duration("no progress here") is None
+        assert content.parse_decoded_duration("time=00:00:00.00") is None
