@@ -48,9 +48,12 @@ Two prior threads fed into this tool's design:
 
 ## Current state
 
-At **v0.5.1**. Both modes are implemented end-to-end and verified against
+At **v0.5.2**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **v0.5.2 (2027-01-02): `record-commit`, `dead-channel`, `report-names` and `benign-timing-info` merged to `main`**
+  on Michael's yes. Test media run before the merge (2f53711, ffmpeg 7.1.6, `--full`, R06 and R07 excluded): 35 files,
+  12 CLEAN, 13 DOCUMENTED, 10 FAILED, each as predicted. Not yet run: vendor-qc on this code, and a full run of R06/R07.
 - **Two harmless timing findings are INFO in accessioned-doc (branch `benign-timing-info`, 2026-12-30).** Michael
   wants good donor files kept out of DOCUMENTED. `VFR_TIMEBASE_ROUNDING` (test file 25) and a single short last
   frame, `FINAL_FRAME_SHORT` (R03: 0.0003 s against 0.0334 s), found on the first `--full` run of the test media.
