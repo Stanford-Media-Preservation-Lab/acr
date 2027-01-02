@@ -208,6 +208,20 @@ class TestBenignProbeNotices:
         assert r["probe_integrity_notice"].status == "INFO"
         assert r["probe_integrity"].status == "PASS"
 
+    ADVICE = "Consider increasing the value for the 'analyzeduration' (0) and 'probesize' (5000000) options"
+
+    def test_advice_line_after_an_attachment_is_benign(self):
+        r = self._by_name("\n".join([self.ATTACHMENT, self.ADVICE] * 2))
+        assert r["probe_integrity"].status == "PASS" and "4 known-benign" in r["probe_integrity_notice"].detail
+
+    def test_advice_line_after_a_real_stream_is_still_a_warn(self):
+        video = "[mov @ 0x1] Could not find codec parameters for stream 0 (Video: h264, none): unspecified size"
+        r = self._by_name("\n".join([self.ATTACHMENT, self.ADVICE, video, self.ADVICE]))
+        assert r["probe_integrity"].status == "WARN" and "2 unclassified" in r["probe_integrity"].detail
+
+    def test_advice_line_on_its_own_is_still_a_warn(self):
+        assert self._by_name(self.ADVICE)["probe_integrity"].status == "WARN"
+
     def test_attachment_codec_line_is_benign(self):
         r = self._by_name(self.ATTACHMENT)
         assert r["probe_integrity"].status == "PASS"
@@ -499,3 +513,10 @@ class TestDurationDeclared:
     def test_no_streams_skips(self):
         from acr.analysis.crosscheck import check_duration_declared
         assert check_duration_declared({"format": {}, "streams": []})[0].status == "SKIP"
+
+
+def test_large_frame_count_difference_points_at_the_checks_that_explain_it():
+    from acr.analysis.crosscheck import check_frame_count_vs_duration
+    (r,) = check_frame_count_vs_duration({"streams": [{
+        "codec_type": "video", "nb_frames": "141469", "duration": "4719.748", "r_frame_rate": "30000/1001"}]})
+    assert r.status == "WARN" and "classifies the cause" not in r.detail and "packet_timestamp_order" in r.detail

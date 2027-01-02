@@ -27,6 +27,11 @@ BENIGN_STDERR_PATTERNS = [
     "(attachment",                  # "Could not find codec parameters for stream N (Attachment ...)": embedded files, not media
 ]
 
+# Advice ffprobe prints on the line right after each "Could not find codec parameters for stream N" line.
+# It says nothing by itself, so it is judged with the line before it: harmless after an attachment
+# (FFV1/MKV captures with embedded files), a finding after a real audio or video stream.
+PROBE_ADVICE_PHRASE = "consider increasing the value for the 'analyzeduration'"
+
 # ffprobe line for an edit list whose first entry does not start on a key frame (R05).
 EDIT_LIST_KEYFRAME_PHRASES = (
     "missing key frame while searching for timestamp",
@@ -112,9 +117,12 @@ def check_probe_integrity(probe_stderr: str) -> list[CheckResult]:
 
     lines = [ln for ln in probe_stderr.splitlines() if ln.strip()]
     benign_lines, edit_list_lines, problem_lines = [], [], []
+    previous = ""
     for ln in lines:
         ln_lower = ln.lower()
-        if any(pat in ln_lower for pat in BENIGN_STDERR_PATTERNS):
+        about_attachment = PROBE_ADVICE_PHRASE in ln_lower and "(attachment" in previous
+        previous = ln_lower
+        if about_attachment or any(pat in ln_lower for pat in BENIGN_STDERR_PATTERNS):
             benign_lines.append(ln)
         elif any(phrase in ln_lower for phrase in EDIT_LIST_KEYFRAME_PHRASES):
             edit_list_lines.append(ln)
@@ -505,7 +513,8 @@ def check_frame_count_vs_duration(probe: dict) -> list[CheckResult]:
             f"expected={v_expected} — normal rounding at the end of the file",
         )]
     note = "small tail artifact is possible" if abs(delta) <= 5 else (
-        "large delta — the frame_timing check (run with --full) classifies the cause"
+        "more than rounding explains; for the cause see packet_timestamp_order (timestamps that step "
+        "backward) and, with --full, frame_timing in this report"
     )
     return [CheckResult(
         "frame_count_vs_duration", "WARN",

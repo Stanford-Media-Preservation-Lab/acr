@@ -238,6 +238,9 @@ class TestAudioChannels:
     def test_ac3_dead_channel_is_not_quite_minus_infinity(self):
         assert _channel_results(_ch([-13.5, -100.87]))[0].pattern_id == "DEAD_AUDIO_CHANNEL"
 
+    def test_converter_noise_on_an_unused_input_is_dead(self):
+        assert _channel_results(_ch([-10.4, -84.3]))[0].pattern_id == "DEAD_AUDIO_CHANNEL"  # real capture level
+
     def test_a_quiet_noise_floor_is_not_dead(self):
         assert [r.status for r in _channel_results(_ch([-6.0, -72.0]))] == ["PASS"]
 

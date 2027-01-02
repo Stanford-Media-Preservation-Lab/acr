@@ -36,8 +36,9 @@ SILENCE_MIN_S = 1.0
 # -150 dB is below the smallest nonzero 24-bit sample (-138 dB), so only zeros pass.
 DIGITAL_SILENCE_DB = -150
 # A channel whose highest sample over the whole stream is at or under this is dead. Not simply
-# -inf, because some decoders (AC-3) return a dead channel as noise near -100 dBFS.
-DEAD_CHANNEL_PEAK_DB = -90.0
+# -inf: some decoders (AC-3) return a dead channel as noise near -100 dBFS, and a capture device with
+# nothing connected records faint converter noise (peaks of -84.3 to -84.9 dBFS on three real captures).
+DEAD_CHANNEL_PEAK_DB = -80.0
 # Above this many channels an empty channel is normal (surround center or LFE, multi-input
 # recorders), so it is noted at INFO instead of WARN.
 MAX_CHANNELS_FOR_WARN = 2

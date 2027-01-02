@@ -51,6 +51,14 @@ Two prior threads fed into this tool's design:
 At **v0.5.2**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Three fixes from the first mixed real collection (branch `real-file-fixes`, 2027-01-02, after 0.5.2).** 10 files,
+  286 GB: 8 CLEAN, 1 DOCUMENTED, 1 FAILED. (1) The DOCUMENTED one was false: ffprobe follows each "(Attachment: none)"
+  line of an FFV1/MKV with a "Consider increasing ... 'analyzeduration'" line, which was not on the benign list. It is
+  now judged with the line before it, so after a real audio or video stream it is still a WARN. (2)
+  `DEAD_CHANNEL_PEAK_DB` -90 to -80: unused inputs on three 8-channel captures held converter noise peaking at
+  -84.3 to -84.9 dBFS and were not called dead. (3) The `frame_count_vs_duration` WARN no longer says frame_timing
+  "classifies the cause": on R06 and R07 frame_timing passed and the backward timestamps were the real clue.
+  Open: the FAILED one is an H.264 file with one damaged frame in 9,587; whether that should be FAILED is undecided.
 - **v0.5.2 (2027-01-02): `record-commit`, `dead-channel`, `report-names` and `benign-timing-info` merged to `main`**
   on Michael's yes. Test media run before the merge (2f53711, ffmpeg 7.1.6, `--full`, R06 and R07 excluded): 35 files,
   12 CLEAN, 13 DOCUMENTED, 10 FAILED, each as predicted. Not yet run: vendor-qc on this code, and a full run of R06/R07.
