@@ -255,6 +255,15 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "MKV_CRC_MISMATCH", "FAIL", None,
+        "Part of a Matroska file does not match the checksum stored with it",
+        "Bits changed after the file was written (storage or transfer damage), or a program edited the file without "
+        "updating its checksums",
+        "Replace the file with an undamaged copy. If there is none, listen and look at the listed times; the "
+        "sections that match are intact",
+        mode_scope="both",
+    ),
+    Pattern(
         "FFV1_CRC_MISMATCH", "FAIL", None,
         "FFV1 picture data does not match the checksums stored inside the file",
         "Bits changed after the file was written: storage or transfer damage",

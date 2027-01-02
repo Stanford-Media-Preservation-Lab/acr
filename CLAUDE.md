@@ -51,6 +51,11 @@ Two prior threads fed into this tool's design:
 At **v0.5.2**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Matroska checksums (branch `mkv-checksums`, 2027-01-02, after `media-complete`).** `tools/mkv_checksums.py` walks the
+  Segment and verifies every CRC-32 with zlib; mismatch FAIL (Michael's yes), always on in both modes. Before this, one
+  changed byte of PCM audio in an FFV1/MKV read CLEAN: FFV1's checksums cover the picture only, and ffmpeg does not report
+  Matroska's. Not done through `mediaconch -mc` because at its default parse speed it skips most of a large file (a
+  flipped byte in a 1.6 GB file passed, version 23.07). Only top-level parts are checked; nested CRCs are not looked for.
 - **Missing media and FFV1 checksums (branch `media-complete`, 2027-01-02, after `real-file-fixes`).** Found by
   damaging small MOV, MP4 and MKV files according to two old notes of Michael's on format validation.
   - A faststart MOV/MP4, or any MKV, cut off between two packets read CLEAN: ffmpeg stops at the end without an
@@ -63,9 +68,7 @@ real local files (see "Verification done so far" below).
     the mov family, because packet positions in MPEG and laced Matroska legitimately coincide.
   - FFV1 slice checksum errors were shown at INFO and the file could be CLEAN, because ffmpeg exits 0 even with
     -xerror. Now `ffv1_slice_crc` FAIL. vendor-qc only sees them with `--strict-decode-check`, which is off by default.
-  - Not covered: Matroska's own CRC-32 elements, which are the only protection of PCM audio in FFV1/MKV. ffmpeg
-    does not report them; `mediaconch -mc` does (EBML-CRC-VALID), but at its default parse speed it
-    does not read a large file in full and missed a flipped byte in a 1.6 GB file (version 23.07).
+  - Matroska's own CRC-32 elements were not verified at this point; see `mkv-checksums` above.
   - **R06 and R07 explained.** Their video is stored in 3 and 17 pieces joined by an edit list (the audio in one), with
     0.6 s and 4.3 s of video left out. That gives the 2 and 16 backward steps, the +18 and +129 frames and the
     32 repeated packets of R06; the earlier idea that a section was written twice is wrong. The H.264 decode

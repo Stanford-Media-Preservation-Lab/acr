@@ -23,7 +23,7 @@ from acr.analysis.patterns import get_pattern
 from acr.config import AccessionedDocConfig
 from acr.report.schema import CheckResult, FileReport
 from acr.tools.errors import ToolFailure, check_not_performed
-from acr.tools import exiftool, ffmpeg_content, ffmpeg_null, ffprobe, mediainfo, mediatrace, media_complete
+from acr.tools import exiftool, ffmpeg_content, ffmpeg_null, ffprobe, mediainfo, mediatrace, media_complete, mkv_checksums
 
 
 def _interpret_frame_stats(stats) -> list[CheckResult]:
@@ -130,6 +130,14 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
         raise
     except Exception as e:
         report.add(check_not_performed("media_complete", "missing-media check", e))
+
+    try:
+        report.add_all(mkv_checksums.check_mkv_checksums(
+            path, (probe.get("format") or {}).get("format_name", ""), "accessioned_doc"))
+    except ToolFailure:
+        raise
+    except Exception as e:
+        report.add(check_not_performed("mkv_checksums", "Matroska checksum check", e))
 
     if config.batch.full:
         try:
