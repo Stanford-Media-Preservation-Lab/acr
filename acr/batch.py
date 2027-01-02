@@ -29,7 +29,7 @@ from tqdm import tqdm
 from acr.config import BatchConfig
 from acr.report import schema
 from acr.report.schema import FileReport
-from acr.report.writer import load_json_report, should_skip_for_resume, write_json_report
+from acr.report.writer import load_json_report, report_path_for, should_skip_for_resume, write_json_report
 
 
 PROGRESS_INTERVAL_S = 1.0
@@ -140,7 +140,9 @@ def run_batch(
     for f in files:
         if batch.resume and should_skip_for_resume(batch.report_dir, f):
             existing = load_json_report(batch.report_dir, f)
-            results.append(FileReport.from_json_dict(existing, f))
+            resumed = FileReport.from_json_dict(existing, f)
+            resumed.report_file = report_path_for(batch.report_dir, f).name
+            results.append(resumed)
         else:
             to_process.append(f)
 

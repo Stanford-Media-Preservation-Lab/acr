@@ -127,10 +127,35 @@ Decode failures are summarized, not pasted: the `essence_null_pass_*` details gr
 | `aspect_ratio` | The coded size, the sample aspect ratio (SAR) and the declared display aspect ratio (DAR) agree. A `WARN` when the declared DAR differs from width x height x SAR by more than 3% (`ASPECT_RATIO_CONFLICT`: two statements in the file that cannot both be true), or when the SAR is outside 0.25 to 4, or the resulting picture shape is outside 0.4 to 3.0 (`IMPLAUSIBLE_ASPECT_RATIO`: plays stretched or squeezed), or when the SAR is not within 1.5% of any pixel shape standard video formats use (1:1, 10:11, 8:9, 40:33, 32:27, 59:54, 118:81, 12:11, 16:15, 16:11, 64:45, 54:59, 4:3, 3:2, 2:1) (`NONSTANDARD_PIXEL_ASPECT`: usually a stretched picture; may be intentional). A picture whose shown shape (the declared DAR, else coded size x SAR) is within 1.5% of none of the common video and screen shapes (1:1, 5:4, 4:3, 11:9, 3:2, 16:10, 16:9, 5:3, 1.85, 2:1, 2.2, 2.35, 2.39, 2.4, 21:9, 720x486, and the portrait forms) is a `WARN` (`NONSTANDARD_DISPLAY_ASPECT`, so DOCUMENTED): typical of a screen recording of a lassoed window or a hand-cropped export, recorded so the frame shape is on record. Unspecified values (`0:1`, absent) are not findings. Not yet checked: clean-aperture cropping and rotation side data |
 | `video_content` | **Only with `--detect-black-video`** (a full extra decode of the video; off by default, because a program that is all black is usually caught later during description, and the lab's own vendors are told to flag such programs). ffmpeg `blackdetect` (intervals of 1 s or longer) over the first video stream. Black for 99% or more of the duration is a `WARN` (`VIDEO_ALL_BLACK`: no program video). A black leader, tail or gap is listed as an `INFO` interval list and does not change the file's status. |
 | `audio_content` | **Always on** in both modes (a missed audio capture is a common delivery mistake; audio is cheap to decode, though the whole file is still read). Per audio stream, ffmpeg `silencedetect` (nothing above -50 dB for 1 s or longer) and `astats` levels. Silent for 99% or more of the duration in every audio stream is a `WARN` (`AUDIO_ALL_SILENT`; legitimate for a silent film). Leader, tail and gap silences are an `INFO` interval list only. A stream that is silent while another carries sound is noted at `INFO`. -50 dB is above the noise floor of the poor analog tapes the lab digitizes (ffmpeg's default is -60 dB); a track whose noise floor is higher still is not called silent. **Limit:** a dead track on a noisy analog copy (hiss peaking near -30 dBFS on VHS dubs, for example) is not silent by this test, so "no silence found" does not mean the track carries program; the check is most reliable for missing audio and failed exports in born-digital files, and the recorded levels let a reviewer judge the rest. **Levels:** the detail line gives the stream's peak level and its average (overall RMS) level in dBFS, and the JSON `value` holds `silent_intervals` plus `overall` and per-`channels` figures `peak_db` (highest sample), `rms_db` (average level over the whole stream, silent stretches included), `rms_peak_db` and `rms_trough_db` (loudest and quietest RMS windows); `null` means no signal (digital silence). |
+| `audio_channels` | **Always on**, from the same audio pass. For each audio stream that has sound and two or more channels: is one channel dead, or does one drop out? **Dead channel** (`DEAD_AUDIO_CHANNEL`): its highest sample over the whole stream is at or below -90 dBFS while another channel carries sound. **Dropout** (`AUDIO_CHANNEL_DROPOUT`): one channel is at digital silence (every sample exactly zero) for 1 s or longer while another carries sound; the times are listed. Both are a `WARN` in stereo and an `INFO` note in streams of three or more channels, where an empty center, LFE or spare input is common. See "Reading the audio channel findings" below |
 | `default_audio_track` | When a file has several audio streams and the default one (the flagged default, else the first) is silent throughout while another carries sound, a `WARN` (`DEFAULT_AUDIO_SILENT`): a player opens the silent track. |
 | `frame_count_vs_duration` | Video stream's own `nb_frames` (or the `NUMBER_OF_FRAMES` tag some Matroska muxers write; ffmpeg-written MKV has neither, so this is a SKIP there and `--full` frame timing covers it) vs. `round(duration × fps)` — a difference of one frame either way is INFO (normal rounding at the end of the file); two or more is WARN, and `--full`'s frame-timing classification is what determines if it's benign or a real problem |
 | `moov_atom` | Cross-checks moov-atom presence against MediaTrace's binary anatomy, for QuickTime/MP4-family containers |
 | `cross_tool_duration` | MediaInfo's reported duration vs. ffprobe's — a mismatch is a truncation/partial-write signal |
+
+### Reading the audio channel findings
+
+- **A dead channel is often correct.** Many older tapes hold a mono program on one channel. The `WARN`
+  records it; it does not mean the transfer is faulty. Compare with the source or its documentation.
+- **A gap in all channels at once is not a `WARN`.** Edited programs commonly have exact digital silence between
+  clips and under titles, so flagging every gap would mark many good files `DOCUMENTED`. Such gaps are listed
+  in `audio_content` at `INFO`, with the words "digital silence, every sample exactly zero" when that is what they
+  are. **The consequence:** a real loss of all the audio partway through a file is listed there but does not
+  change the file's status. Read the `INFO` intervals when sound is expected throughout.
+- **A dropout can be an edit.** A clip recorded with one microphone, or sound placed fully left or right, gives
+  the same result as a lost channel. Listen at the listed times.
+- **Digital silence does not come from an analog source.** Tape always has some noise, so exact zeros were
+  written by software or by a capture with nothing arriving at the input.
+- **What is missed:** a dead channel that carries noise above -90 dBFS (an unplugged analog input, tape hiss) is
+  not called dead; compare the per-channel `peak_db` and `rms_db` in the JSON. Dropouts shorter than 1 s are not
+  reported. AC-3 audio decodes zeros as very faint noise, so dropouts and digital-silence gaps are not
+  recognized in AC-3 (a channel dead throughout is).
+- **Separate mono tracks are treated differently.** When left and right are stored as two mono streams instead
+  of one stereo stream, a silent one is an `INFO` note, or a `WARN` only if it is the default track
+  (`default_audio_track`).
+
+In the JSON, the `audio_content` `value` also holds `digital_silence_intervals` (all channels at once) and
+`channel_digital_silence` (per channel, numbered from 1).
 
 ### `--full` frame timing — `analysis/frame_timing.py`
 
@@ -155,6 +180,12 @@ container's packet-duration index, no pixel decode) and classifies into:
   general positional heuristic, not exclusive to tape capture
 - `DROPPED_FRAMES` — anomalous frames distributed throughout — genuine
   capture or transfer failure
+
+**accessioned-doc** reports two harmless cases at **INFO**, so they are recorded but do not make a good file
+`DOCUMENTED`: `TIMEBASE_ROUNDING`, and a single last frame that is under half the normal length
+(`FINAL_FRAME_SHORT`, for example 0.0003 s against 0.0334 s, where a trim ended just inside a frame). In the
+second case `frame_stats.classification` in the JSON still holds the general name `SPIN_DOWN`; the
+`frame_timing` check says what was found. vendor-qc keeps both as WARN.
 
 **vendor-qc** treats this as an actionable verdict (SPIN_DOWN/TIMEBASE_ROUNDING
 → WARN, DROPPED_FRAMES → FAIL, with a recommended remediation). **accessioned-doc**
@@ -241,7 +272,8 @@ match one of these; severity is resolved per-mode at report-assembly time.
 | Pattern ID | vendor-qc | accessioned-doc | Cause |
 |---|---|---|---|
 | `VFR_TAIL_ARTIFACT` | WARN | WARN | VTR head spin-down |
-| `VFR_TIMEBASE_ROUNDING` | WARN | WARN | Non-multiple-of-30000 timescale |
+| `VFR_TIMEBASE_ROUNDING` | WARN | INFO | Non-multiple-of-30000 timescale |
+| `FINAL_FRAME_SHORT` | (not used) | INFO | Trim or export ending just inside a frame |
 | `VFR_GENUINE_DROPS` | FAIL | WARN | Dropped frames during capture |
 | `FAKE_10BIT_LSHIFT` | FAIL | WARN | 8-bit source left-shifted to 10-bit (**detector deferred to v1.1**) |
 | `EXTENSION_FORMAT_MISMATCH` | WARN | WARN | Renamed/mislabeled file |
@@ -249,13 +281,24 @@ match one of these; severity is resolved per-mode at report-assembly time.
 | `MISSING_MOOV_ATOM` | FAIL | FAIL | Incomplete/aborted write |
 | `STREAM_DURATION_MISMATCH` | WARN | WARN | Truncation, mux error |
 | `MULTI_VIDEO_STREAM` | WARN | WARN | Accidental duplicate stream |
+| `DEAD_AUDIO_CHANNEL` | WARN | WARN | Mono program on one channel (normal), or a lost channel |
+| `AUDIO_CHANNEL_DROPOUT` | WARN | WARN | One-channel clip in an edit, or a channel lost during capture or export |
 
 ## Output schema
 
-**Per-file JSON** (`<report-dir>/<stem>_qc.json`):
+**Per-file JSON** (`<report-dir>/<stem>_qc.json`). When another file already has that report name (the same
+name in another folder, or with another extension, as on camera cards and discs), the report is
+`<stem>_<8 characters>_qc.json`, where the characters come from the file's full path. The `file` field
+and the CSV's `file_path` and `report_file` columns say which report belongs to which file. Resume reuses a
+report only if it was made for the same full path and the file still has the same size. **Use one
+`--report-dir` per collection:** the default, `./acr_reports`, is in whatever folder acr is started from, so
+runs started from the same place share it, and `summary.csv`, `inventory.csv` and `not_examined.csv` are
+overwritten by each run. Two discs or drives that mount under the same name cannot be told apart by path:
+give each its own report folder. Example:
 ```json
 {
   "tool": "acr v0.1.0",
+  "acr_commit": "e468678...",
   "mode": "vendor_qc",
   "profile": "v210_quad_ntsc",
   "timestamp": "...",
@@ -278,6 +321,13 @@ Note: raw MediaInfo/ffprobe/MediaTrace/ExifTool dumps are **not** persisted
 to the JSON report (kept in memory for the run that produced them only) —
 this keeps report files small across a large batch; `checks` + `frame_stats`
 capture what's needed for review.
+
+**Commit.** `acr_commit` is the exact git commit of the acr code that made the report, in every
+JSON report and CSV row. The version number alone is not enough: a branch build and a release can
+share one. It ends in `-dirty` when acr ran from a source checkout whose `acr/` folder had uncommitted
+changes, and is `null` when it could not be determined (or the report predates this field). A report
+reused by resume keeps the commit of the run that made it, so a `summary.csv` can show more than one.
+`acr --version` and `acr check-tools` print the short form.
 
 **Origin.** `--origin vendor|donor|project-partner|educational-distributor|other`
 records where a batch came from, in every JSON report and CSV row, so reports can be
@@ -328,7 +378,8 @@ The same applies when the file itself goes away: acr notes the file's size and m
 **CSV summary** — one row per file: `filename, mode, [profile,] origin, file_status,
 file_size_bytes, video_codec, width, height, fps_rational, audio_codec,
 audio_sample_rate, frame_analysis_done, anomalous_frame_count,
-anomalous_frame_type, trim_duration_s, matched_patterns, error`.
+anomalous_frame_type, trim_duration_s, matched_patterns, error, acr_commit, file_path,
+report_file`.
 
 ## Key design decisions
 

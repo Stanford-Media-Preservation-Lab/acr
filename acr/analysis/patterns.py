@@ -49,7 +49,7 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
-        "VFR_TIMEBASE_ROUNDING", "WARN", None,
+        "VFR_TIMEBASE_ROUNDING", "WARN", "INFO",
         "Alternating 1001/1002 tick pattern throughout, no large anomalies",
         "Benign QuickTime muxer artifact: video track timescale not a multiple "
         "of 30000 forces alternating tick values at 29.97fps",
@@ -173,6 +173,13 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "FINAL_FRAME_SHORT", "INFO", None,
+        "The last video frame is shorter than the others (a single frame, under half the normal length)",
+        "Most likely a trim or export whose end point fell just inside a frame; the picture content is unaffected",
+        "No action required; noted so the report is complete",
+        mode_scope="accessioned_doc",
+    ),
+    Pattern(
         "DURATION_NOT_DECLARED", "WARN", None,
         "The container and its streams declare no duration",
         "A Matroska file written without its Duration and Cues elements (for example streamed to a pipe or "
@@ -203,6 +210,23 @@ PATTERN_REGISTRY: list[Pattern] = [
         "The default audio stream is silent while another audio stream carries sound",
         "Tracks written in the wrong order or with the wrong default flag; a player opens the silent track",
         "Remux with the stream that carries the program flagged as default (no re-encoding needed)",
+        mode_scope="both",
+    ),
+    Pattern(
+        "DEAD_AUDIO_CHANNEL", "WARN", None,
+        "One channel of a stereo stream carries no signal while the other carries sound",
+        "A mono program recorded on one channel (normal for older tapes), or a channel lost to a bad "
+        "cable, a wrong input or an export setting",
+        "If the source is mono, no action is needed; otherwise check the source and consider another "
+        "capture. For access copies, play the live channel on both sides",
+        mode_scope="both",
+    ),
+    Pattern(
+        "AUDIO_CHANNEL_DROPOUT", "WARN", None,
+        "One channel of a stereo stream falls to digital silence (every sample zero) while the other "
+        "carries sound",
+        "A clip with sound on one channel only in an edited program, or a channel lost during capture or export",
+        "Listen at the listed times; if the source has sound there on both channels, capture or export it again",
         mode_scope="both",
     ),
     Pattern(

@@ -38,7 +38,7 @@ acr accessioned-doc --full /Volumes/Donor_Collection
 ```
 
 Each run writes:
-- `<report-dir>/<stem>_qc.json` — per-file structured report (checks, VFR
+- `<report-dir>/<stem>_qc.json` (with a short code added when two files share a name) — per-file structured report (checks, VFR
   frame stats, matched pattern IDs)
 - `<report-dir>/summary.csv` — one row per file
 - a run log (`--log-file`, or a timestamped default)

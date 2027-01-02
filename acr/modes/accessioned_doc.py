@@ -53,6 +53,20 @@ def _interpret_frame_stats(stats) -> list[CheckResult]:
             value=stats.trim_duration_s, pattern_id=pattern.pattern_id,
         )]
 
+    if (stats.anomalous_count == 1 and stats.anomalous_positions[0][0] == stats.total_frames - 1
+            and stats.anomalous_positions[0][1] < stats.expected_duration):
+        # The opposite of a stretched last frame, and as harmless (Michael, 2026-12-30). Decided here and
+        # not in classify_frame_timing, so vendor-qc is unchanged.
+        pattern = get_pattern("FINAL_FRAME_SHORT")
+        _, last = stats.anomalous_positions[0]
+        return [CheckResult(
+            "frame_timing", pattern.severity_for_mode("accessioned_doc"),
+            f"The last frame is short: {last:.4f}s against {stats.expected_duration:.4f}s for the "
+            f"others (1 frame of {stats.total_frames}); nothing else in the timing is irregular. "
+            f"Noted, not treated as a fault",
+            pattern_id=pattern.pattern_id,
+        )]
+
     # SPIN_DOWN or DROPPED_FRAMES: accessioned-doc doesn't assume tape-capture
     # semantics for arbitrary donor material (raw camera cards, edited masters
     # may have legitimately intentional VFR) — surface as generic detail only.

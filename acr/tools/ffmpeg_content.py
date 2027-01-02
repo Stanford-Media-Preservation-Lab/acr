@@ -1,6 +1,7 @@
 """ffmpeg content scan: black picture and silent audio.
 
-One decode of each audio stream (silencedetect plus astats levels), run separately so a
+One decode of each audio stream (silencedetect, astats levels, and a second silencedetect that
+finds exact zeros per channel), run separately so a
 finding belongs to a named stream; always on, because a missed audio capture is a common
 delivery mistake and audio decodes are cheap (the demuxer still reads the whole file). The
 black-picture scan (blackdetect, a full video decode) runs only with --detect-black-video.
@@ -17,7 +18,7 @@ from acr.analysis import content
 from acr.analysis.crosscheck import stream_duration
 from acr.report.schema import CheckResult
 from acr.tools.errors import raise_for_tool_failure
-from acr.util import to_float
+from acr.util import to_float, to_int
 
 TIMEOUT_CONTENT_SCAN = None
 
@@ -48,7 +49,11 @@ def scan_audio(path: Path, audio_index: int) -> tuple[int, str]:
     return _run([
         "ffmpeg", "-nostdin", "-stats_period", "30", "-v", "info", "-i", str(path), "-map", f"0:a:{audio_index}",
         "-vn", "-sn", "-dn",
-        "-af", f"silencedetect=n={content.SILENCE_NOISE_DB}dB:d={content.SILENCE_MIN_S},astats",
+        # The second silencedetect finds exact zeros, channel by channel (mono=1 puts "channel: N |" on its
+        # lines, which is how content.py tells the two apart). It needs floating-point samples to do so.
+        "-af", f"silencedetect=n={content.SILENCE_NOISE_DB}dB:d={content.SILENCE_MIN_S},astats,"
+               f"aformat=sample_fmts=dbl|dblp,"
+               f"silencedetect=n={content.DIGITAL_SILENCE_DB}dB:d={content.SILENCE_MIN_S}:mono=1",
         "-f", "null", "-",
     ])
 
@@ -78,7 +83,8 @@ def check_content(path: Path, probe: dict, mode: str, detect_black_video: bool =
         rc, err = scan_audio(path, n)
         total = total or content.parse_decoded_duration(err) or 0.0
         label = f"audio stream {n} ({s.get('codec_name', '?')}, {s.get('channels', '?')} ch)"
-        if rc != 0 and "silence_" not in err:
+        # an unfinished silence has no end line, so ask with a length: any -50 dB line counts as output
+        if rc != 0 and not content.parse_silence(err, float("inf")):
             results.append(CheckResult("audio_content", "WARN",
                                        f"{label}: silence detection did not complete (ffmpeg could not "
                                        f"decode the audio) — this check was NOT performed"))
@@ -89,6 +95,8 @@ def check_content(path: Path, probe: dict, mode: str, detect_black_video: bool =
             "duration": total,
             "intervals": content.parse_silence(err, total),
             "levels": content.parse_astats(err),
+            "digital": content.parse_digital_silence(err, total),
+            "channels": to_int(s.get("channels")) or 0,
         })
     if scanned:
         results += content.check_audio_content(scanned, mode)

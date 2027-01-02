@@ -148,3 +148,39 @@ class TestFinalFrameStretchIsOnlyNoted:
             r.add(CheckResult("x", "PASS", "ok"))
             r.add(CheckResult("frame_timing", "INFO", "stretched", pattern_id="FINAL_FRAME_STRETCH"))
             assert r.file_status == word
+
+
+class TestHarmlessTimingIsOnlyNotedInAccessionedDoc:
+    SHORT_END = [NORMAL] * 1664 + [0.000334]  # R03
+    ROUNDING = [0.033333, 0.033333, 0.033334] * 100  # test file 25
+
+    def _doc(self, durations):
+        from acr.modes.accessioned_doc import _interpret_frame_stats
+        (c,) = _interpret_frame_stats(classify_frame_timing(durations))
+        return c
+
+    def _vendor(self, durations):
+        from acr.modes.vendor_qc import _interpret_frame_stats
+        return _interpret_frame_stats(classify_frame_timing(durations), {})[0]
+
+    def test_short_last_frame(self):
+        c = self._doc(self.SHORT_END)
+        assert (c.status, c.pattern_id) == ("INFO", "FINAL_FRAME_SHORT") and "0.0003s against 0.0334s" in c.detail
+
+    def test_short_last_frame_of_a_very_short_clip(self):
+        assert self._doc([NORMAL] * 9 + [0.001]).pattern_id == "FINAL_FRAME_SHORT"
+
+    def test_timebase_rounding(self):
+        c = self._doc(self.ROUNDING)
+        assert (c.status, c.pattern_id) == ("INFO", "VFR_TIMEBASE_ROUNDING")
+
+    def test_vendor_qc_is_unchanged(self):
+        assert self._vendor(self.SHORT_END).status == "WARN"
+        assert self._vendor(self.ROUNDING).status == "WARN"
+
+    def test_other_irregular_timing_is_still_a_warn(self):
+        for d in ([NORMAL] * 99 + [0.001, 0.001],         # two short frames at the end
+                  [NORMAL] * 98 + [0.001, NORMAL],        # a short frame that is not the last
+                  [NORMAL] * 50 + [DOUBLE] + [NORMAL] * 49 + [0.001],  # a drop as well
+                  [NORMAL] * 99 + [0.5]):                 # a very long last frame
+            assert self._doc(d).status == "WARN"
