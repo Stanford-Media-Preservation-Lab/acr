@@ -131,6 +131,13 @@ def check_edit_lists(layout: dict, mode: str) -> list[CheckResult]:
             if beyond > TIME_TOLERANCE_S:
                 detail += f", and asks for {beyond:.1f} s past the end of the media"
             results.append(_result("edit_list_coverage", "EDIT_LIST_HIDES_MEDIA", mode, detail))
+        elif len(edits) > 1:
+            results.append(CheckResult(
+                "edit_list_coverage", "INFO",
+                f"{label}: the edit list joins {len(edits)} pieces and leaves out {max(hidden, 0):.1f} s of "
+                f"{_clock(media)}. This can explain a frame count difference, timestamps that step backward at the "
+                f"joins, and trouble seeking in some players",
+                value=[{"length_s": round(seg, 3), "media_start_s": round(start, 3)} for seg, start in edits]))
         elif hidden > TIME_TOLERANCE_S:
             results.append(CheckResult(
                 "edit_list_coverage", "INFO",

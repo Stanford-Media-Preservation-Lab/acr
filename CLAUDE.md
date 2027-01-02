@@ -66,6 +66,10 @@ real local files (see "Verification done so far" below).
   - Not covered: Matroska's own CRC-32 elements, which are the only protection of PCM audio in FFV1/MKV. ffmpeg
     does not report them; `mediaconch -mc` does (EBML-CRC-VALID), but at its default parse speed it
     does not read a large file in full and missed a flipped byte in a 1.6 GB file (version 23.07).
+  - **R06 and R07 explained.** Their video is stored in 3 and 17 pieces joined by an edit list (the audio in one), with
+    0.6 s and 4.3 s of video left out. That gives the 2 and 16 backward steps, the +18 and +129 frames and the
+    32 repeated packets of R06; the earlier idea that a section was written twice is wrong. The H.264 decode
+    errors are separate: at 2110 s in R06 they are the same with the edit list ignored.
   - Seen, not changed: an ordinary trimmed MP4 and a variable-rate MP4 get the `frame_count_vs_duration` WARN.
 - **Three fixes from the first mixed real collection (branch `real-file-fixes`, 2027-01-02, after 0.5.2).** 10 files,
   286 GB: 8 CLEAN, 1 DOCUMENTED, 1 FAILED. (1) The DOCUMENTED one was false: ffprobe follows each "(Attachment: none)"

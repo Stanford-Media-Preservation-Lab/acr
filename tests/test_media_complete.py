@@ -121,7 +121,7 @@ class TestChecks:
     def test_one_missing_frame_is_info(self):
         assert [r.status for r in _run(_pm(frames=179))] == ["INFO"]
 
-    def test_more_packets_than_declared_is_not_missing_media(self):  # R06: a section written twice
+    def test_more_packets_than_declared_is_not_missing_media(self):  # the header may list fewer
         assert _run(_pm(frames=212))[0].status == "PASS"
 
     def test_fragmented_files_are_measured_by_time(self):
@@ -162,6 +162,11 @@ class TestChecks:
         assert one([(2.0, 1.0)]) == [("WARN", "EDIT_LIST_HIDES_MEDIA")]      # two thirds hidden
         assert one([(6.0, 5.8)]) == [("WARN", "EDIT_LIST_HIDES_MEDIA")]      # asks for media past the end
         assert one([(0.0, 0.0)]) == []                                       # length 0 means to the end
+
+    def test_pieces_joined_by_an_edit_list_are_listed(self):  # R06
+        t = _track(media_duration_s=4720.35, edits=[(431.5, 0.0), (998.87, 431.93), (3289.39, 1430.96)])
+        r = _run(_pm(), {"tracks": [t]})[-1]
+        assert r.status == "INFO" and "joins 3 pieces" in r.detail and len(r.value) == 3
 
     def test_movie_duration(self):
         lay = {"movie_duration_s": 12.0, "tracks": [_track()]}

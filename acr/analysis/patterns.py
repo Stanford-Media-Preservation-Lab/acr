@@ -236,7 +236,7 @@ PATTERN_REGISTRY: list[Pattern] = [
     Pattern(
         "PACKET_OVERLAP", "WARN", None,
         "Two or more frames use the same bytes of the file",
-        "A section written twice, or a damaged index",
+        "A damaged index, or the same section listed twice",
         "Play the file at the affected points; expect repeated pictures or trouble seeking",
         mode_scope="both",
     ),

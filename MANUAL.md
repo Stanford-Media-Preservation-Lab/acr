@@ -131,8 +131,8 @@ Decode failures are summarized, not pasted: the `essence_null_pass_*` details gr
 | `default_audio_track` | When a file has several audio streams and the default one (the flagged default, else the first) is silent throughout while another carries sound, a `WARN` (`DEFAULT_AUDIO_SILENT`): a player opens the silent track. |
 | `media_complete` | **Always on**, for QuickTime/MP4 and Matroska. Is everything the header describes in the file? Nothing is decoded: acr reads the header itself and lists every packet with ffprobe. `FAIL` when the file is shorter than its header says (`MEDIA_TRUNCATED`), or when two or more video frames the header lists cannot be read (`MEDIA_MISSING`; one missing frame is an `INFO`). For audio, and for Matroska, the length is compared instead: over 1 s short is a `WARN`, over 10% a `FAIL`. Needed because ffmpeg decodes a file that was cut off between two packets without any complaint. Frames that an edit list hides are counted as present |
 | `external_media` | QuickTime: the video or audio is in another file (a reference movie). `FAIL` (`EXTERNAL_MEDIA`) when this file is too small to hold it, `WARN` when it could hold it |
-| `packet_overlap` | QuickTime/MP4: packets that use the same bytes as another packet, a `WARN` (`PACKET_OVERLAP`): a section written twice, or a damaged index (R06) |
-| `edit_list_coverage` | QuickTime/MP4: an edit list that leaves out half or more of a track, or asks for more than 1 s past its end, is a `WARN` (`EDIT_LIST_HIDES_MEDIA`). A smaller trim of more than 1 s is an `INFO` |
+| `packet_overlap` | QuickTime/MP4: packets that use the same bytes as another packet, a `WARN` (`PACKET_OVERLAP`): a damaged index, or a section listed twice. Packets repeated only because of an edit list do not count |
+| `edit_list_coverage` | QuickTime/MP4: an edit list that leaves out half or more of a track, or asks for more than 1 s past its end, is a `WARN` (`EDIT_LIST_HIDES_MEDIA`). A smaller trim of more than 1 s is an `INFO`, and so is a track joined from several pieces (R06: 3, R07: 17), which explains a frame count difference and backward timestamps at the joins |
 | `movie_duration` | QuickTime/MP4: the duration of the whole file and of its longest track differ by more than 1 s and 1%, a `WARN` (`MOVIE_DURATION_MISMATCH`) |
 | `trailing_bytes` | `INFO`: bytes after the end of the last part of the file |
 | `frame_count_vs_duration` | Video stream's own `nb_frames` (or the `NUMBER_OF_FRAMES` tag some Matroska muxers write; ffmpeg-written MKV has neither, so this is a SKIP there and `--full` frame timing covers it) vs. `round(duration × fps)` — a difference of one frame either way is INFO (normal rounding at the end of the file); two or more is WARN, and `--full`'s frame-timing classification is what determines if it's benign or a real problem |
@@ -291,7 +291,7 @@ match one of these; severity is resolved per-mode at report-assembly time.
 | `MULTI_VIDEO_STREAM` | WARN | WARN | Accidental duplicate stream |
 | `MEDIA_TRUNCATED` / `MEDIA_MISSING` | FAIL | FAIL | Copy, download or capture that stopped early; index pointing at nothing |
 | `EXTERNAL_MEDIA` | FAIL | FAIL | QuickTime reference movie |
-| `PACKET_OVERLAP` | WARN | WARN | Section written twice, damaged index |
+| `PACKET_OVERLAP` | WARN | WARN | Damaged index, section listed twice |
 | `EDIT_LIST_HIDES_MEDIA` | WARN | WARN | Heavy trim, damaged edit list |
 | `MOVIE_DURATION_MISMATCH` | WARN | WARN | Header not updated after an edit |
 | `FFV1_CRC_MISMATCH` | FAIL | FAIL | Storage or transfer damage |
