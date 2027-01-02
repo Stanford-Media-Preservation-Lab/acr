@@ -213,6 +213,14 @@ PATTERN_REGISTRY: list[Pattern] = [
         mode_scope="both",
     ),
     Pattern(
+        "FFV1_CRC_MISMATCH", "FAIL", None,
+        "FFV1 picture data does not match the checksums stored inside the file",
+        "Bits changed after the file was written: storage or transfer damage",
+        "Replace the file with an undamaged copy. If there is none, the listed times show which frames are "
+        "affected; the rest of the picture is intact",
+        mode_scope="both",
+    ),
+    Pattern(
         "DEAD_AUDIO_CHANNEL", "WARN", None,
         "One channel of a stereo stream carries no signal while the other carries sound",
         "A mono program recorded on one channel (normal for older tapes), or a channel lost to a bad "

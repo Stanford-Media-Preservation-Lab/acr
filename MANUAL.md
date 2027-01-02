@@ -206,8 +206,10 @@ legitimately intentional VFR that tape-capture assumptions don't apply to.
 | Check | What it does |
 |---|---|
 | `essence_null_pass_permissive` / `essence_null_pass_strict` | ffmpeg null-muxer decode, permissive (full warning log) then strict (`-xerror`, clean pass/fail). Catches bitrot/essence corruption that metadata checks miss — but **not** dropout-concealment or head-clog artifacts, which leave the file structurally decodable. |
+| `ffv1_slice_crc` | FFV1 stores a checksum with every slice of every frame. A mismatch is a `FAIL` (`FFV1_CRC_MISMATCH`) with the times: the picture data changed after it was encoded. ffmpeg only prints a message and carries on, so neither null pass fails because of it. Up to 0.5.2 acr showed it at `INFO` and the file could read CLEAN |
 
-(vendor-qc can also opt into the null-pass check via `--strict-decode-check`.)
+(vendor-qc can also opt into the null-pass checks, `ffv1_slice_crc` included, via `--strict-decode-check`. **Without that
+option vendor-qc does not verify FFV1 checksums.**)
 
 ## Policy profile format
 

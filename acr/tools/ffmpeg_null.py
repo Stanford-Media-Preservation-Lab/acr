@@ -17,7 +17,7 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
-from acr.analysis.ffmpeg_log import count_nonmonotonic_dts, format_summary, summarize_log
+from acr.analysis.ffmpeg_log import count_nonmonotonic_dts, ffv1_crc_errors, format_summary, summarize_log
 from acr.analysis.patterns import get_pattern
 from acr.report.schema import CheckResult
 from acr.tools.errors import raise_for_tool_failure
@@ -106,6 +106,18 @@ def run_essence_checks(path: Path, extra_input_args: Optional[list[str]] = None)
         ))
     else:
         results.append(CheckResult("essence_null_pass_permissive", "PASS", "No decode warnings"))
+
+    crc_count, crc_times = ffv1_crc_errors(permissive_stderr)
+    if crc_count:
+        pattern = get_pattern("FFV1_CRC_MISMATCH")
+        where = ", ".join(f"{t:.2f}s" for t in crc_times[:8]) + (
+            f", and {len(crc_times) - 8} more" if len(crc_times) > 8 else "")
+        results.append(CheckResult(
+            "ffv1_slice_crc", pattern.default_severity,
+            f"{crc_count:,} FFV1 slice(s) do not match the checksum stored with them: the picture data "
+            f"changed after it was encoded" + (f" (at {where})" if where else ""),
+            value={"slices": crc_count, "times_s": crc_times[:1000]}, pattern_id=pattern.pattern_id,
+        ))
 
     strict_ok, strict_stderr = run_null_pass(path, strict=True, extra_input_args=extra_input_args)
     if strict_ok:

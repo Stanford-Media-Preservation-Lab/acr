@@ -75,3 +75,26 @@ class TestNestedPrefixes:
 
     def test_no_hex_addresses_remain_in_summary(self):
         assert "0x" not in format_summary(summarize_log(self.LOG))
+
+
+class TestFfv1Crc:
+    LOG = ("[aist#0:1/pcm_s24le @ 0x55dd706ae440] Guessed Channel Layout: stereo\n"
+           "[ffv1 @ 0x55dd706ae080] slice CRC mismatch E56D006A!at 6.000000 seconds\n"
+           "    Last message repeated 2 times\n"
+           "[ffv1 @ 0x55dd706ae080] slice CRC mismatch 11AA006A!at 7.500000 seconds\n")
+
+    def test_counts_repeats_and_collects_times(self):
+        from acr.analysis.ffmpeg_log import ffv1_crc_errors
+        assert ffv1_crc_errors(self.LOG) == (4, [6.0, 7.5])
+
+    def test_other_messages_are_not_crc_errors(self):
+        from acr.analysis.ffmpeg_log import ffv1_crc_errors
+        assert ffv1_crc_errors("[h264 @ 0x1] no frame!\n    Last message repeated 9 times") == (0, [])
+
+    def test_it_fails_the_file_although_ffmpeg_exits_0(self, monkeypatch):
+        from pathlib import Path
+        from acr.tools import ffmpeg_null
+        monkeypatch.setattr(ffmpeg_null, "run_null_pass", lambda *a, **k: (True, self.LOG))
+        rs = {r.name: r for r in ffmpeg_null.run_essence_checks(Path("x.mkv"))}
+        assert rs["ffv1_slice_crc"].status == "FAIL" and "4 FFV1 slice(s)" in rs["ffv1_slice_crc"].detail
+        assert rs["essence_null_pass_strict"].status == "PASS"

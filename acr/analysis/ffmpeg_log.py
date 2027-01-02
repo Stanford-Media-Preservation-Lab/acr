@@ -60,6 +60,31 @@ def count_nonmonotonic_dts(stderr: str) -> dict:
     return counts
 
 
+_FFV1_CRC = re.compile(r"slice CRC mismatch \S*?!?\s*at (?P<t>[0-9.]+) seconds", re.IGNORECASE)
+
+
+def ffv1_crc_errors(stderr: str) -> tuple[int, list[float]]:
+    """(number of FFV1 slices whose stored checksum does not match, times in seconds).
+
+    The encoder stored a checksum with every slice, so a mismatch proves the picture data
+    changed after it was written. ffmpeg conceals the slice, carries on and exits 0, even
+    with -xerror, so the exit code says nothing about it.
+    """
+    count, times, last = 0, set(), False
+    for line in (stderr or "").splitlines():
+        rep = _REPEATED.match(line)
+        if rep:
+            count += int(rep.group("n")) if last else 0
+            continue
+        last = "slice crc mismatch" in line.lower()
+        if last:
+            count += 1
+            m = _FFV1_CRC.search(line)
+            if m:
+                times.add(float(m.group("t")))
+    return count, sorted(times)
+
+
 def _component_name(raw: str) -> str:
     return _STREAM_SUFFIX.sub("", raw.strip())
 
