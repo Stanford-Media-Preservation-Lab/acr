@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Optional
 
 from acr.tools.errors import raise_for_tool_failure
+from acr.util import to_float, to_int
 
 TIMEOUT_PROBE = 120  # seconds
 TIMEOUT_PACKETS = None  # no limit; large files still need time for a full packet read
@@ -107,6 +109,41 @@ def get_video_packet_timing(path: Path) -> tuple[list[float], list[float]]:
         pts.append(p)
         durations.append(d)
     return pts, durations
+
+
+def get_packet_map(path: Path, ignore_editlist: bool, keep_positions: bool) -> dict:
+    """{'streams': {index: {'count', 'end_s'}}, 'packets': [(position, size), ...]}: every packet in the file.
+
+    Nothing is decoded. ignore_editlist (QuickTime/MP4 only; other formats refuse the option)
+    counts what is in the file and not only what an edit list shows. Read line by line, because
+    a long file has millions of packets.
+    """
+    cmd = ["ffprobe", "-v", "error"] + (["-ignore_editlist", "1"] if ignore_editlist else []) + [
+        "-show_entries", "packet=stream_index,pts_time,duration_time,size,pos", "-of", "compact=p=0", str(path)]
+    streams: dict = {}
+    packets: list[tuple[int, int]] = []
+    with tempfile.TemporaryFile(mode="w+") as err:
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True) as proc:
+            for line in proc.stdout:
+                p = dict(kv.split("=", 1) for kv in line.strip().split("|") if "=" in kv)
+                index = to_int(p.get("stream_index"))
+                if index is None:
+                    continue
+                s = streams.setdefault(index, {"count": 0, "end_s": None})
+                s["count"] += 1
+                pts = to_float(p.get("pts_time"))
+                if pts is not None:
+                    s["end_s"] = max(s["end_s"] or 0.0, pts + (to_float(p.get("duration_time")) or 0.0))
+                if keep_positions:
+                    pos, size = to_int(p.get("pos")), to_int(p.get("size"))
+                    if pos is not None and size:
+                        packets.append((pos, size))
+        err.seek(0)
+        stderr = err.read()
+    raise_for_tool_failure("ffprobe", proc.returncode, stderr)
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffprobe packet map returned {proc.returncode}: {stderr.strip()[:400]}")
+    return {"streams": streams, "packets": packets}
 
 
 def get_audio_packet_timing(path: Path, audio_index: int) -> list[tuple[float, Optional[float]]]:

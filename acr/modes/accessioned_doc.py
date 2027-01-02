@@ -23,7 +23,7 @@ from acr.analysis.patterns import get_pattern
 from acr.config import AccessionedDocConfig
 from acr.report.schema import CheckResult, FileReport
 from acr.tools.errors import ToolFailure, check_not_performed
-from acr.tools import exiftool, ffmpeg_content, ffmpeg_null, ffprobe, mediainfo, mediatrace
+from acr.tools import exiftool, ffmpeg_content, ffmpeg_null, ffprobe, mediainfo, mediatrace, media_complete
 
 
 def _interpret_frame_stats(stats) -> list[CheckResult]:
@@ -123,6 +123,13 @@ def process_file(path: Path, config: AccessionedDocConfig) -> FileReport:
     report.add_all(run_crosscheck(
         path, report.probe_data, probe_stderr, report.mediainfo_data, report.mediatrace_data,
     ))
+
+    try:
+        report.add_all(media_complete.run_media_complete(path, probe, "accessioned_doc"))
+    except ToolFailure:
+        raise
+    except Exception as e:
+        report.add(check_not_performed("media_complete", "missing-media check", e))
 
     if config.batch.full:
         try:

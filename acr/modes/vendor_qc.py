@@ -25,7 +25,7 @@ from acr.config import VendorQCConfig
 from acr.policy import PolicyProfile, load_profile
 from acr.report.schema import CheckResult, FileReport
 from acr.tools.errors import ToolFailure, check_not_performed
-from acr.tools import exiftool, ffmpeg_content, ffmpeg_null, ffprobe, mediaconch, mediainfo, mediatrace
+from acr.tools import exiftool, ffmpeg_content, ffmpeg_null, ffprobe, mediaconch, mediainfo, mediatrace, media_complete
 from acr.util import parse_rational, to_int
 
 
@@ -298,6 +298,13 @@ def process_file(path: Path, config: VendorQCConfig) -> FileReport:
         raise
     except Exception as e:
         report.add(check_not_performed("mediaconch_policy", "mediaconch check", e))
+
+    try:
+        report.add_all(media_complete.run_media_complete(path, probe, "vendor_qc"))
+    except ToolFailure:
+        raise
+    except Exception as e:
+        report.add(check_not_performed("media_complete", "missing-media check", e))
 
     if config.batch.full:
         try:

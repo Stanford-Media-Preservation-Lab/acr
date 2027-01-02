@@ -51,6 +51,22 @@ Two prior threads fed into this tool's design:
 At **v0.5.2**. Both modes are implemented end-to-end and verified against
 real local files (see "Verification done so far" below).
 
+- **Missing media and FFV1 checksums (branch `media-complete`, 2027-01-02, after `real-file-fixes`).** Found by
+  damaging small MOV, MP4 and MKV files according to two old notes of Michael's on format validation.
+  - A faststart MOV/MP4, or any MKV, cut off between two packets read CLEAN: ffmpeg stops at the end without an
+    error. `tools/container_layout.py` reads the header (top-level boxes and a few `moov` fields; the EBML
+    Segment size), `ffprobe.get_packet_map` lists all packets, `analysis/media_complete.py` compares them (pure).
+    Checks: `media_complete`, `external_media`, `packet_overlap`, `edit_list_coverage`, `movie_duration`,
+    `trailing_bytes`. It is not a format validator on purpose: brand, flag, nesting and cardinality rules are
+    often broken by files that play, and would push good donor files to DOCUMENTED.
+  - `-ignore_editlist 1` is passed for the mov family only; other demuxers refuse it. Overlaps are only looked for in
+    the mov family, because packet positions in MPEG and laced Matroska legitimately coincide.
+  - FFV1 slice checksum errors were shown at INFO and the file could be CLEAN, because ffmpeg exits 0 even with
+    -xerror. Now `ffv1_slice_crc` FAIL. vendor-qc only sees them with `--strict-decode-check`, which is off by default.
+  - Not covered: Matroska's own CRC-32 elements, which are the only protection of PCM audio in FFV1/MKV. ffmpeg
+    does not report them; `mediaconch -mc` does (EBML-CRC-VALID), but at its default parse speed it
+    does not read a large file in full and missed a flipped byte in a 1.6 GB file (version 23.07).
+  - Seen, not changed: an ordinary trimmed MP4 and a variable-rate MP4 get the `frame_count_vs_duration` WARN.
 - **Three fixes from the first mixed real collection (branch `real-file-fixes`, 2027-01-02, after 0.5.2).** 10 files,
   286 GB: 8 CLEAN, 1 DOCUMENTED, 1 FAILED. (1) The DOCUMENTED one was false: ffprobe follows each "(Attachment: none)"
   line of an FFV1/MKV with a "Consider increasing ... 'analyzeduration'" line, which was not on the benign list. It is
